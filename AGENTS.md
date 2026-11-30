@@ -26,16 +26,17 @@ Current guides and the canonical implementation note live in [docs](docs/README.
 
 ## Running
 
-From `active-goference/`:
+Run the [standalone scenarios](docs/examples/README.md) from
+`active-goference/`.
 
 ```bash
-go run cmd/main.go -example basic -steps 10
-go run cmd/main.go -example navigation -steps 20 -session nav_demo
-go run cmd/main.go -example exploration -steps 25 -session explore_demo
+go run examples/basic_example.go
+go run examples/navigation_example.go
+go run examples/exploration_example.go
 ```
 
-`-session` names the summary report. Use separate working directories to
-isolate runs.
+Use the [CLI guide](docs/guides/cli.md) to check argument handling and
+reporting. It describes the CLI's current label-parser limitation.
 
 ## Tests
 

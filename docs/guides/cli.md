@@ -1,6 +1,8 @@
 # CLI guide
 
-From `active-goference/`, list the flags or run a simulated scenario:
+From `active-goference/`, list the flags or check CLI argument handling
+and reporting. Use the [standalone examples](../examples/README.md) to
+run the scenario models with their own labels.
 
 ```bash
 go run ./cmd -h
@@ -16,9 +18,8 @@ Use separate working directories to isolate concurrent runs.
 The CLI currently parses every nonempty state, action, and observation flag as
 `s1,s2`. The scenario tables expect different action and observation labels,
 so their model setup is incomplete. The bundled CLI runs exercise argument
-handling and reporting. Use the [standalone examples](../examples/README.md)
-to inspect the scenario models with their own labels, or use `core.NewPOMDP`
-in Go. The [open model-configuration issue](../TODO.md) records the parser work.
+handling and reporting. Use `core.NewPOMDP` to supply explicit labels in Go.
+The [open work list](../TODO.md) records the parser work.
 
 Runs write logs, step traces, text visualizations, and a report under `output/`
 relative to the module working directory. See the [examples guide](../examples/README.md)
