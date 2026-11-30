@@ -15,11 +15,19 @@ go run ./cmd -example exploration -steps 5 -session explore_demo
 `-session` labels the report. The CLI uses shared, timestamped output directories.
 Use separate working directories to isolate concurrent runs.
 
-The CLI currently parses every nonempty state, action, and observation flag as
-`s1,s2`. The scenario tables expect different action and observation labels,
-so their model setup is incomplete. The bundled CLI runs exercise argument
-handling and reporting. Use `core.NewPOMDP` to supply explicit labels in Go.
-The [open work list](../TODO.md) records the parser work.
+Each supplied CLI model has two states, two actions, and two observations.
+Use two comma-separated names with `-states`, `-actions`, or `-observations`
+to relabel its existing table rows. The order of the names determines the
+mapping. The CLI trims surrounding spaces. The compiled binary returns status 2
+for empty or duplicate names or unsupported list lengths.
+
+```bash
+go run ./cmd -example basic -states left,right -actions observe,move -observations low,high -steps 5 -session custom_demo
+```
+
+Use `core.NewPOMDP` and supply the model tables explicitly when working with
+other state, action, or observation counts in Go. The three-state CLI
+example remains covered by the [open work list](../TODO.md).
 
 Runs write logs, step traces, text visualizations, and a report under `output/`
 relative to the module working directory. See the [examples guide](../examples/README.md)

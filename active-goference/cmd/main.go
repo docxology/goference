@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"active-goference/pkg/belief"
@@ -15,8 +18,7 @@ import (
 
 func main() {
 	// Command-line flags
-	// The -example scenarios define the actual state/action/observation model,
-	// so these three flags only label the spaces and keep the defaults.
+	// The selected scenario defines the model rows. The flags name its ordered spaces.
 	states := flag.String("states", "s1,s2", "Comma-separated list of state labels (the -example scenario defines the model)")
 	actions := flag.String("actions", "a1,a2", "Comma-separated list of action labels (the -example scenario defines the model)")
 	observations := flag.String("observations", "o1,o2", "Comma-separated list of observation labels (the -example scenario defines the model)")
@@ -26,6 +28,12 @@ func main() {
 	sessionName := flag.String("session", "default", "Session name for organized output")
 	flag.Parse()
 
+	pomdp, err := configuredPOMDP(*example, *states, *actions, *observations)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Invalid scenario configuration: %v\n", err)
+		os.Exit(2)
+	}
+
 	// Initialize logger and output manager
 	logger := utils.Log
 	output := utils.Output
@@ -34,17 +42,7 @@ func main() {
 	logger.Info(fmt.Sprintf("Example: %s", *example))
 	logger.Info(fmt.Sprintf("Session: %s", *sessionName))
 
-	// Parse states, actions, observations
-	statesList := parseList(*states)
-	actionsList := parseList(*actions)
-	observationsList := parseList(*observations)
-
-	// Create POMDP based on example (active inference doesn't use discount factors)
-	pomdp := core.NewPOMDP(statesList, actionsList, observationsList)
-	logger.Info(fmt.Sprintf("Created POMDP with %d states, %d actions, %d observations", len(statesList), len(actionsList), len(observationsList)))
-
-	// Setup POMDP based on example
-	setupPOMDPByExample(pomdp, *example)
+	logger.Info(fmt.Sprintf("Created POMDP with %d states, %d actions, %d observations", len(pomdp.States), len(pomdp.Actions), len(pomdp.Observations)))
 
 	// Save POMDP configuration
 	if err := output.SavePOMDPVisualization(pomdp, "pomdp_config"); err != nil {
@@ -173,115 +171,161 @@ func main() {
 
 // Helper functions
 
-func parseList(s string) []string {
-	if s == "" {
-		return []string{}
+func parseList(flagName, value string) ([]string, error) {
+	labels := strings.Split(value, ",")
+	seen := make(map[string]bool, len(labels))
+	for i, label := range labels {
+		label = strings.TrimSpace(label)
+		if label == "" {
+			return nil, fmt.Errorf("-%s contains an empty label", flagName)
+		}
+		if seen[label] {
+			return nil, fmt.Errorf("-%s repeats label %q", flagName, label)
+		}
+		labels[i] = label
+		seen[label] = true
 	}
-	// Simple parsing - in production, use a proper CSV parser
-	list := []string{}
-	for _, item := range []string{"s1", "s2"} { // Simplified
-		list = append(list, item)
-	}
-	return list
+	return labels, nil
 }
 
-// setupPOMDPByExample sets up the POMDP based on the selected example scenario
-func setupPOMDPByExample(pomdp *core.POMDP, example string) {
+func configuredPOMDP(example, states, actions, observations string) (*core.POMDP, error) {
+	stateLabels, err := parseList("states", states)
+	if err != nil {
+		return nil, err
+	}
+	actionLabels, err := parseList("actions", actions)
+	if err != nil {
+		return nil, err
+	}
+	observationLabels, err := parseList("observations", observations)
+	if err != nil {
+		return nil, err
+	}
+
+	pomdp := core.NewPOMDP(stateLabels, actionLabels, observationLabels)
+	if err := setupPOMDPByExample(pomdp, example); err != nil {
+		return nil, err
+	}
+	return pomdp, nil
+}
+
+// setupPOMDPByExample populates every model row for the selected scenario.
+func setupPOMDPByExample(pomdp *core.POMDP, example string) error {
+	states, actions, observations := len(pomdp.States), len(pomdp.Actions), len(pomdp.Observations)
+	if states != 2 || actions != 2 || observations != 2 {
+		return fmt.Errorf("%s requires 2 states, 2 actions, and 2 observations (got %d, %d, %d)",
+			example, states, actions, observations)
+	}
 	switch example {
 	case "basic":
-		setupBasicPOMDP(pomdp)
+		return setupBasicPOMDP(pomdp)
 	case "navigation":
-		setupNavigationPOMDP(pomdp)
+		return setupNavigationPOMDP(pomdp)
 	case "exploration":
-		setupExplorationPOMDP(pomdp)
+		return setupExplorationPOMDP(pomdp)
 	default:
-		setupBasicPOMDP(pomdp)
+		return fmt.Errorf("unknown example %q", example)
 	}
 }
 
 // setupBasicPOMDP sets up a simple 2-state POMDP for basic active inference
-func setupBasicPOMDP(pomdp *core.POMDP) {
-	// Add transitions
-	pomdp.AddTransition("s1", "a1", "s1", 0.7)
-	pomdp.AddTransition("s1", "a1", "s2", 0.3)
-	pomdp.AddTransition("s1", "a2", "s2", 0.8)
-	pomdp.AddTransition("s1", "a2", "s1", 0.2)
-	pomdp.AddTransition("s2", "a1", "s2", 0.9)
-	pomdp.AddTransition("s2", "a1", "s1", 0.1)
-	pomdp.AddTransition("s2", "a2", "s1", 0.6)
-	pomdp.AddTransition("s2", "a2", "s2", 0.4)
+func setupBasicPOMDP(pomdp *core.POMDP) error {
+	s1, s2 := pomdp.States[0], pomdp.States[1]
+	a1, a2 := pomdp.Actions[0], pomdp.Actions[1]
+	o1, o2 := pomdp.Observations[0], pomdp.Observations[1]
+	return errors.Join(
+		// Add transitions
+		pomdp.AddTransition(s1, a1, s1, 0.7),
+		pomdp.AddTransition(s1, a1, s2, 0.3),
+		pomdp.AddTransition(s1, a2, s2, 0.8),
+		pomdp.AddTransition(s1, a2, s1, 0.2),
+		pomdp.AddTransition(s2, a1, s2, 0.9),
+		pomdp.AddTransition(s2, a1, s1, 0.1),
+		pomdp.AddTransition(s2, a2, s1, 0.6),
+		pomdp.AddTransition(s2, a2, s2, 0.4),
 
-	// Add observation probabilities
-	pomdp.AddObservationProb("s1", "a1", "o1", 0.8)
-	pomdp.AddObservationProb("s1", "a1", "o2", 0.2)
-	pomdp.AddObservationProb("s1", "a2", "o1", 0.3)
-	pomdp.AddObservationProb("s1", "a2", "o2", 0.7)
-	pomdp.AddObservationProb("s2", "a1", "o1", 0.9)
-	pomdp.AddObservationProb("s2", "a1", "o2", 0.1)
-	pomdp.AddObservationProb("s2", "a2", "o1", 0.4)
-	pomdp.AddObservationProb("s2", "a2", "o2", 0.6)
+		// Add observation probabilities
+		pomdp.AddObservationProb(s1, a1, o1, 0.8),
+		pomdp.AddObservationProb(s1, a1, o2, 0.2),
+		pomdp.AddObservationProb(s1, a2, o1, 0.3),
+		pomdp.AddObservationProb(s1, a2, o2, 0.7),
+		pomdp.AddObservationProb(s2, a1, o1, 0.9),
+		pomdp.AddObservationProb(s2, a1, o2, 0.1),
+		pomdp.AddObservationProb(s2, a2, o1, 0.4),
+		pomdp.AddObservationProb(s2, a2, o2, 0.6),
 
-	// Add rewards
-	pomdp.AddReward("s1", "a1", 1.0)
-	pomdp.AddReward("s1", "a2", 0.5)
-	pomdp.AddReward("s2", "a1", 2.0)
-	pomdp.AddReward("s2", "a2", 1.5)
+		// Add rewards
+		pomdp.AddReward(s1, a1, 1.0),
+		pomdp.AddReward(s1, a2, 0.5),
+		pomdp.AddReward(s2, a1, 2.0),
+		pomdp.AddReward(s2, a2, 1.5),
+	)
 }
 
 // setupNavigationPOMDP sets up a navigation scenario POMDP
-func setupNavigationPOMDP(pomdp *core.POMDP) {
-	// Add transitions for navigation scenario
-	pomdp.AddTransition("s1", "a1", "s2", 0.9) // Forward movement
-	pomdp.AddTransition("s1", "a1", "s1", 0.1)
-	pomdp.AddTransition("s1", "a2", "s1", 0.8) // Stay
-	pomdp.AddTransition("s1", "a2", "s2", 0.2)
-	pomdp.AddTransition("s2", "a1", "s1", 0.1) // Backward movement
-	pomdp.AddTransition("s2", "a1", "s2", 0.9)
-	pomdp.AddTransition("s2", "a2", "s2", 0.8) // Stay
-	pomdp.AddTransition("s2", "a2", "s1", 0.2)
+func setupNavigationPOMDP(pomdp *core.POMDP) error {
+	s1, s2 := pomdp.States[0], pomdp.States[1]
+	a1, a2 := pomdp.Actions[0], pomdp.Actions[1]
+	o1, o2 := pomdp.Observations[0], pomdp.Observations[1]
+	return errors.Join(
+		// Add transitions for navigation scenario
+		pomdp.AddTransition(s1, a1, s2, 0.9), // Forward movement
+		pomdp.AddTransition(s1, a1, s1, 0.1),
+		pomdp.AddTransition(s1, a2, s1, 0.8), // Stay
+		pomdp.AddTransition(s1, a2, s2, 0.2),
+		pomdp.AddTransition(s2, a1, s1, 0.1), // Backward movement
+		pomdp.AddTransition(s2, a1, s2, 0.9),
+		pomdp.AddTransition(s2, a2, s2, 0.8), // Stay
+		pomdp.AddTransition(s2, a2, s1, 0.2),
 
-	// Add observation probabilities
-	pomdp.AddObservationProb("s1", "a1", "o1", 0.9) // Clear view in s1
-	pomdp.AddObservationProb("s1", "a1", "o2", 0.1)
-	pomdp.AddObservationProb("s1", "a2", "o1", 0.7)
-	pomdp.AddObservationProb("s1", "a2", "o2", 0.3)
-	pomdp.AddObservationProb("s2", "a1", "o2", 0.8) // Obstructed view in s2
-	pomdp.AddObservationProb("s2", "a1", "o1", 0.2)
-	pomdp.AddObservationProb("s2", "a2", "o2", 0.9)
-	pomdp.AddObservationProb("s2", "a2", "o1", 0.1)
+		// Add observation probabilities
+		pomdp.AddObservationProb(s1, a1, o1, 0.9), // Clear view in s1
+		pomdp.AddObservationProb(s1, a1, o2, 0.1),
+		pomdp.AddObservationProb(s1, a2, o1, 0.7),
+		pomdp.AddObservationProb(s1, a2, o2, 0.3),
+		pomdp.AddObservationProb(s2, a1, o2, 0.8), // Obstructed view in s2
+		pomdp.AddObservationProb(s2, a1, o1, 0.2),
+		pomdp.AddObservationProb(s2, a2, o2, 0.9),
+		pomdp.AddObservationProb(s2, a2, o1, 0.1),
 
-	// Add navigation rewards
-	pomdp.AddReward("s1", "a1", 0.1)  // Small cost for moving
-	pomdp.AddReward("s1", "a2", 0.0)  // No cost for staying
-	pomdp.AddReward("s2", "a1", -0.1) // Penalty for moving in wrong direction
-	pomdp.AddReward("s2", "a2", 0.0)  // No cost for staying
+		// Add navigation rewards
+		pomdp.AddReward(s1, a1, 0.1), // Small cost for moving
+		pomdp.AddReward(s1, a2, 0.0), // No cost for staying
+		pomdp.AddReward(s2, a1, -0.1), // Penalty for moving in wrong direction
+		pomdp.AddReward(s2, a2, 0.0), // No cost for staying
+	)
 }
 
 // setupExplorationPOMDP sets up an exploration scenario POMDP
-func setupExplorationPOMDP(pomdp *core.POMDP) {
-	// Add transitions for exploration scenario
-	pomdp.AddTransition("s1", "a1", "s2", 0.8) // Explore
-	pomdp.AddTransition("s1", "a1", "s1", 0.2)
-	pomdp.AddTransition("s1", "a2", "s1", 1.0) // Stay
-	pomdp.AddTransition("s2", "a1", "s1", 0.3) // Return
-	pomdp.AddTransition("s2", "a1", "s2", 0.7)
-	pomdp.AddTransition("s2", "a2", "s2", 1.0) // Stay
+func setupExplorationPOMDP(pomdp *core.POMDP) error {
+	s1, s2 := pomdp.States[0], pomdp.States[1]
+	a1, a2 := pomdp.Actions[0], pomdp.Actions[1]
+	o1, o2 := pomdp.Observations[0], pomdp.Observations[1]
+	return errors.Join(
+		// Add transitions for exploration scenario
+		pomdp.AddTransition(s1, a1, s2, 0.8), // Explore
+		pomdp.AddTransition(s1, a1, s1, 0.2),
+		pomdp.AddTransition(s1, a2, s1, 1.0), // Stay
+		pomdp.AddTransition(s2, a1, s1, 0.3), // Return
+		pomdp.AddTransition(s2, a1, s2, 0.7),
+		pomdp.AddTransition(s2, a2, s2, 1.0), // Stay
 
-	// Add observation probabilities with uncertainty
-	pomdp.AddObservationProb("s1", "a1", "o1", 0.6) // Known state
-	pomdp.AddObservationProb("s1", "a1", "o2", 0.4)
-	pomdp.AddObservationProb("s1", "a2", "o1", 0.9)
-	pomdp.AddObservationProb("s1", "a2", "o2", 0.1)
-	pomdp.AddObservationProb("s2", "a1", "o2", 0.7) // Unknown state
-	pomdp.AddObservationProb("s2", "a1", "o1", 0.3)
-	pomdp.AddObservationProb("s2", "a2", "o2", 0.8)
-	pomdp.AddObservationProb("s2", "a2", "o1", 0.2)
+		// Add observation probabilities with uncertainty
+		pomdp.AddObservationProb(s1, a1, o1, 0.6), // Known state
+		pomdp.AddObservationProb(s1, a1, o2, 0.4),
+		pomdp.AddObservationProb(s1, a2, o1, 0.9),
+		pomdp.AddObservationProb(s1, a2, o2, 0.1),
+		pomdp.AddObservationProb(s2, a1, o2, 0.7), // Unknown state
+		pomdp.AddObservationProb(s2, a1, o1, 0.3),
+		pomdp.AddObservationProb(s2, a2, o2, 0.8),
+		pomdp.AddObservationProb(s2, a2, o1, 0.2),
 
-	// Add exploration rewards
-	pomdp.AddReward("s1", "a1", -0.1) // Cost of exploration
-	pomdp.AddReward("s1", "a2", 0.0)  // No cost for staying
-	pomdp.AddReward("s2", "a1", 1.0)  // Reward for discovering new state
-	pomdp.AddReward("s2", "a2", 0.0)  // No cost for staying in discovered state
+		// Add exploration rewards
+		pomdp.AddReward(s1, a1, -0.1), // Cost of exploration
+		pomdp.AddReward(s1, a2, 0.0), // No cost for staying
+		pomdp.AddReward(s2, a1, 1.0), // Reward for discovering new state
+		pomdp.AddReward(s2, a2, 0.0), // No cost for staying in discovered state
+	)
 }
 
 func simulateObservation(pomdp *core.POMDP, belief core.Belief) string {
@@ -290,7 +334,7 @@ func simulateObservation(pomdp *core.POMDP, belief core.Belief) string {
 	for i, state := range pomdp.States {
 		if belief[i] > 0.5 { // Simplified
 			if pomdp.ObservationsProb[state] != nil {
-				for obs := range pomdp.ObservationsProb[state]["a1"] {
+				for obs := range pomdp.ObservationsProb[state][pomdp.Actions[0]] {
 					return obs
 				}
 			}
