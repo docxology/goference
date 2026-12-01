@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -75,12 +76,60 @@ func TestConfiguredPOMDPRenamesBuiltInSpaces(t *testing.T) {
 	}
 }
 
+func TestConfiguredBasicThreeStatePOMDP(t *testing.T) {
+	model, err := configuredPOMDP("basic", "left,right,centre", "move,wait", "clear,cloudy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := []string{"left", "right", "centre"}
+	actions := []string{"move", "wait"}
+	observations := []string{"clear", "cloudy"}
+	if !slices.Equal(model.States, states) || !slices.Equal(model.Actions, actions) ||
+		!slices.Equal(model.Observations, observations) {
+		t.Fatalf("configured spaces: %v, %v, %v", model.States, model.Actions, model.Observations)
+	}
+	assertDistribution := func(row map[string]float64, labels []string) {
+		t.Helper()
+		if len(row) != len(labels) {
+			t.Fatalf("incomplete row %v for %v", row, labels)
+		}
+		var total float64
+		for _, label := range labels {
+			value, exists := row[label]
+			if !exists || !(value >= 0 && value <= 1) {
+				t.Fatalf("invalid probability for %s in %v", label, row)
+			}
+			total += value
+		}
+		if math.Abs(total-1) > 1e-12 {
+			t.Fatalf("probabilities sum to %v in %v", total, row)
+		}
+	}
+	for _, state := range states {
+		for _, action := range actions {
+			t.Run(state+"/"+action, func(t *testing.T) {
+				assertDistribution(model.Transitions[state][action], states)
+				assertDistribution(model.ObservationsProb[state][action], observations)
+				if _, exists := model.Rewards[state][action]; !exists {
+					t.Error("missing reward")
+				}
+			})
+		}
+	}
+	if model.Transitions["left"]["move"]["centre"] <= 0 ||
+		model.Transitions["centre"]["wait"]["right"] <= 0 {
+		t.Error("centre must be reachable and able to transition to another state")
+	}
+}
+
 func TestConfiguredPOMDPRejectsIncompatibleInput(t *testing.T) {
 	cases := []struct {
 		name, example, states, actions, observations, want string
 	}{
 		{"unknown scenario", "missing", "s1,s2", "a1,a2", "o1,o2", "unknown example"},
-		{"unconfigured third state", "basic", "left,right,centre", "a1,a2", "o1,o2", "requires 2 states"},
+		{"unsupported basic state count", "basic", "left,right,centre,other", "a1,a2", "o1,o2", "requires 2 or 3 states"},
+		{"navigation third state", "navigation", "left,right,centre", "a1,a2", "o1,o2", "requires 2 states"},
+		{"exploration third state", "exploration", "left,right,centre", "a1,a2", "o1,o2", "requires 2 states"},
 		{"action count", "basic", "s1,s2", "a1", "o1,o2", "2 actions"},
 		{"observation count", "basic", "s1,s2", "a1,a2", "o1", "2 observations"},
 		{"empty field", "basic", "s1,s2", "a1,a2", "o1, ", "-observations contains an empty label"},

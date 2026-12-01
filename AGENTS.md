@@ -35,8 +35,8 @@ go run examples/navigation_example.go
 go run examples/exploration_example.go
 ```
 
-Use the [CLI guide](docs/guides/cli.md) to check argument handling and
-reporting. It describes the CLI's current label-parser limitation.
+Use the [CLI guide](docs/guides/cli.md) to check supported scenario dimensions,
+argument handling, and reporting.
 
 ## Tests
 

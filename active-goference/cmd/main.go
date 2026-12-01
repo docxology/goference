@@ -212,9 +212,17 @@ func configuredPOMDP(example, states, actions, observations string) (*core.POMDP
 // setupPOMDPByExample populates every model row for the selected scenario.
 func setupPOMDPByExample(pomdp *core.POMDP, example string) error {
 	states, actions, observations := len(pomdp.States), len(pomdp.Actions), len(pomdp.Observations)
-	if states != 2 || actions != 2 || observations != 2 {
-		return fmt.Errorf("%s requires 2 states, 2 actions, and 2 observations (got %d, %d, %d)",
-			example, states, actions, observations)
+	threeStateBasic := example == "basic" && states == 3
+	if (states != 2 && !threeStateBasic) || actions != 2 || observations != 2 {
+		allowedStates := "2"
+		if example == "basic" {
+			allowedStates = "2 or 3"
+		}
+		return fmt.Errorf("%s requires %s states, 2 actions, and 2 observations (got %d, %d, %d)",
+			example, allowedStates, states, actions, observations)
+	}
+	if threeStateBasic {
+		return setupBasicThreeStatePOMDP(pomdp)
 	}
 	switch example {
 	case "basic":
@@ -259,6 +267,54 @@ func setupBasicPOMDP(pomdp *core.POMDP) error {
 		pomdp.AddReward(s1, a2, 0.5),
 		pomdp.AddReward(s2, a1, 2.0),
 		pomdp.AddReward(s2, a2, 1.5),
+	)
+}
+
+// setupBasicThreeStatePOMDP adds a reachable third state to the basic scenario.
+// Each state and action has a complete transition, observation, and reward row.
+func setupBasicThreeStatePOMDP(pomdp *core.POMDP) error {
+	s1, s2, s3 := pomdp.States[0], pomdp.States[1], pomdp.States[2]
+	a1, a2 := pomdp.Actions[0], pomdp.Actions[1]
+	o1, o2 := pomdp.Observations[0], pomdp.Observations[1]
+	return errors.Join(
+		pomdp.AddTransition(s1, a1, s1, 0.6),
+		pomdp.AddTransition(s1, a1, s2, 0.3),
+		pomdp.AddTransition(s1, a1, s3, 0.1),
+		pomdp.AddTransition(s1, a2, s1, 0.1),
+		pomdp.AddTransition(s1, a2, s2, 0.7),
+		pomdp.AddTransition(s1, a2, s3, 0.2),
+		pomdp.AddTransition(s2, a1, s1, 0.1),
+		pomdp.AddTransition(s2, a1, s2, 0.8),
+		pomdp.AddTransition(s2, a1, s3, 0.1),
+		pomdp.AddTransition(s2, a2, s1, 0.5),
+		pomdp.AddTransition(s2, a2, s2, 0.3),
+		pomdp.AddTransition(s2, a2, s3, 0.2),
+		pomdp.AddTransition(s3, a1, s1, 0.2),
+		pomdp.AddTransition(s3, a1, s2, 0.2),
+		pomdp.AddTransition(s3, a1, s3, 0.6),
+		pomdp.AddTransition(s3, a2, s1, 0.4),
+		pomdp.AddTransition(s3, a2, s2, 0.4),
+		pomdp.AddTransition(s3, a2, s3, 0.2),
+
+		pomdp.AddObservationProb(s1, a1, o1, 0.8),
+		pomdp.AddObservationProb(s1, a1, o2, 0.2),
+		pomdp.AddObservationProb(s1, a2, o1, 0.3),
+		pomdp.AddObservationProb(s1, a2, o2, 0.7),
+		pomdp.AddObservationProb(s2, a1, o1, 0.9),
+		pomdp.AddObservationProb(s2, a1, o2, 0.1),
+		pomdp.AddObservationProb(s2, a2, o1, 0.4),
+		pomdp.AddObservationProb(s2, a2, o2, 0.6),
+		pomdp.AddObservationProb(s3, a1, o1, 0.5),
+		pomdp.AddObservationProb(s3, a1, o2, 0.5),
+		pomdp.AddObservationProb(s3, a2, o1, 0.6),
+		pomdp.AddObservationProb(s3, a2, o2, 0.4),
+
+		pomdp.AddReward(s1, a1, 1.0),
+		pomdp.AddReward(s1, a2, 0.5),
+		pomdp.AddReward(s2, a1, 2.0),
+		pomdp.AddReward(s2, a2, 1.5),
+		pomdp.AddReward(s3, a1, 1.5),
+		pomdp.AddReward(s3, a2, 1.0),
 	)
 }
 
