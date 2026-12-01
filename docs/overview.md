@@ -13,5 +13,6 @@ inference scores, policy selection, and presentation of run results.
 
 The CLI supplies its own observations through a simple selection helper.
 The standalone examples exercise the discrete model in simulation. The
-[CLI guide](guides/cli.md) explains the current label-parser limitation. The [open work](TODO.md) tracks model validation,
+[CLI guide](guides/cli.md) explains how to label each scenario's model spaces.
+The [open work](TODO.md) tracks model validation,
 expected free-energy normalization, belief keys, and logging initialization.
