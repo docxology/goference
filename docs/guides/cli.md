@@ -15,19 +15,24 @@ go run ./cmd -example exploration -steps 5 -session explore_demo
 `-session` labels the report. The CLI uses shared, timestamped output directories.
 Use separate working directories to isolate concurrent runs.
 
-Each supplied CLI model has two states, two actions, and two observations.
-Use two comma-separated names with `-states`, `-actions`, or `-observations`
-to relabel its existing table rows. The order of the names determines the
-mapping. The CLI trims surrounding spaces. The compiled binary returns status 2
-for empty or duplicate names or unsupported list lengths.
+The `basic` scenario accepts two or three states. The `navigation` and
+`exploration` scenarios accept two states. All three accept two actions and two
+observations. Pass comma-separated names with `-states`, `-actions`, and
+`-observations` to label the model in that order. The CLI trims surrounding
+spaces. The compiled binary returns status 2 for empty or duplicate names or
+unsupported list lengths.
 
 ```bash
 go run ./cmd -example basic -states left,right -actions observe,move -observations low,high -steps 5 -session custom_demo
+go run ./cmd -example basic -states left,right,centre -actions a1,a2 -observations o1,o2 -steps 1
 ```
 
-Use `core.NewPOMDP` and supply the model tables explicitly when working with
-other state, action, or observation counts in Go. The three-state CLI
-example remains covered by the [open work list](../TODO.md).
+The three-state basic example gives each state and action a transition over all
+three states, a distribution over both observations, and a reward. The third
+state can be reached from either of the first two states and can transition
+back to either. The example reports all three labels in `pomdp_config`.
+For other state, action, or observation counts, use `core.NewPOMDP` and supply
+the model tables explicitly in Go.
 
 Runs write logs, step traces, text visualizations, and a report under `output/`
 relative to the module working directory. See the [examples guide](../examples/README.md)

@@ -9,7 +9,7 @@ the simulated steps.
 
 The timestamp on the archived run is September 22, 2025. The plot is an
 example output from that run. The `go test ./tests/...` suite exercises
-probability updates, model types, scoring, planning, and utilities. The CLI smoke checks exercise the basic, navigation, and exploration flags.
-Their shared label-parser limitation leaves the scenario tables only partly
-configured. The plotted data come from the standalone basic demo, which
-constructs its own model.
+probability updates, model types, scoring, planning, and utilities. The CLI
+tests exercise label mapping for the basic, navigation, and exploration
+scenarios and the complete three-state basic model. The plotted data come
+from the standalone basic demo, which constructs its own model.
