@@ -1,12 +1,14 @@
 # Render the implementation note
 
 The [canonical manuscript](../manuscript/README.md) combines a technical
-description with an archived basic-demo plot. The build stages copy that plot
-from its retained source so repeated renders use the same evidence.
+description with an archived basic-demo plot. Copy the tracked plot and figure
+registry into `output/figures/` before running Template. The render uses that
+retained evidence and requires no Go run.
 
 Install uv, Python 3.14, Pandoc with a compatible `pandoc-crossref`, and XeLaTeX
-with its packages. Use a committed Git checkout named `goference` and an unused
-location for the Template engine. From the Goference repository root:
+with its packages. Use a clean, committed checkout named `goference` with no previous render
+outputs and an unused location for the Template engine. From the Goference
+repository root:
 
 ```bash
 GOFERENCE_ROOT="$(pwd -P)"
@@ -27,7 +29,9 @@ uv run --no-sync python scripts/pipeline/stage_03_render.py --project working/go
 uv run --no-sync python scripts/pipeline/stage_04_validate.py --project working/goference
 ```
 
-The lifecycle alias and both Git indexes supply the renderer's provenance inputs.
+Keep the checkout directory and the `working/goference` alias both named
+`goference` so rendering and output validation agree on the combined PDF name.
+Both Git indexes supply the renderer's provenance inputs.
 Read `output/pdf/goference_combined.pdf` and `output/web/index.html` under
 the Goference checkout. Validation and provenance receipts are in
 `output/reports/`. Run the [Go checks](setup.md) separately.
