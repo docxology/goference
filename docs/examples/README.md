@@ -14,10 +14,12 @@ The navigation demo uses simulated observations and transition probabilities.
 The exploration demo supplies a different likelihood and reward table. The
 [scoring limits](../math/foundations.md) apply to interpreting those runs.
 
-The standalone demos write text and may produce PNG visualizations. The
-[CLI scenarios](../guides/cli.md) use a separate runner with configurable
-labels and scenario-specific dimensions.
+All four demos write text under `output/`. The basic and comprehensive demos
+also write PNGs under `output/png_simple/`. New runs use timestamped paths in
+the module working directory. Use the [CLI scenarios](../guides/cli.md) when you
+need configurable labels and scenario-specific dimensions.
+
 The [retained basic plot](../../active-goference/output/png_simple/basic_belief_evolution_2025-09-22_08-39-19.png)
-and [dated step traces](../../active-goference/output/traces/) are example
-artifacts. New runs use timestamped output paths. Observe the action and belief
-sequence in the traces, and treat timings as local measurements.
+and [dated step traces](../../active-goference/output/traces/) record earlier
+simulations. Observe the action and belief sequence in the traces, and treat
+timings as local measurements.
