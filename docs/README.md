@@ -1,8 +1,8 @@
 # Goference documentation
 
-- [Development setup](guides/setup.md) and [CLI guide](guides/cli.md)
+- [Development, CLI, and rendering guides](guides/README.md)
 - [Architecture and limitations](overview.md)
-- [API index](api/index.md) and [mathematical foundations](math/foundations.md)
+- [Go API reference](api/README.md) and [mathematical foundations](math/README.md)
 - [Simulated examples and outputs](examples/README.md)
-- [Implementation note](manuscript/README.md) and [pinned rendering](guides/rendering.md)
+- [Implementation note](manuscript/README.md)
 - [Open work](TODO.md) and [historical design proposal](archive/README.md)
