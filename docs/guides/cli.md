@@ -11,7 +11,7 @@ go run ./cmd -example navigation -steps 5 -session nav_demo
 go run ./cmd -example exploration -steps 5 -session explore_demo
 ```
 
-`-example` selects the supplied model, `-steps` controls loop length, and
+`-example` selects the supplied model, `-steps` accepts a nonnegative loop length, and
 `-session` labels the report. The CLI uses shared, timestamped output directories.
 Use separate working directories to isolate concurrent runs.
 
