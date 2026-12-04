@@ -1,7 +1,9 @@
 # Development setup
 
 The module declares Go `1.26.0` in [go.mod](../../active-goference/go.mod).
-Install a maintained patch release for your platform from the [official Go downloads](https://go.dev/dl/).
+For contributor checks, start with Go `1.27.4` from the
+[official Go downloads](https://go.dev/dl/). Go `1.26.11` is the patch
+used for checks on the maintained Go 1.26 series.
 
 ```bash
 git clone https://github.com/docxology/goference.git
@@ -24,8 +26,11 @@ The download step fills the module cache using the repository's
 [dependency checksums](../../active-goference/go.sum). The subsequent steps
 use that cache with the module proxy disabled.
 
-On Linux amd64, Go `1.26.11` passed the build and all 77 tests and subtests at signed
-revision [`07e0e5ff`](https://github.com/docxology/goference/commit/07e0e5ffdc4c0d7845cd0271c5cfea56e1c78245).
+On Linux amd64 at signed revision
+[`49e84f8c`](https://github.com/docxology/goference/commit/49e84f8c33b8e94b5af3f38f79616166fba89fc8),
+both versions passed module verification, the build, all 77 tests and subtests,
+vet, and four standalone demos. CLI checks covered custom labels, zero and
+negative step counts, and a blocked report destination.
 
 The standalone files in `examples/` have the `ignore` build constraint.
 Recursive module builds and tests skip those files. Run a standalone example
