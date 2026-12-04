@@ -27,6 +27,10 @@ func main() {
 	example := flag.String("example", "basic", "Example scenario to run (basic, navigation, exploration)")
 	sessionName := flag.String("session", "default", "Session name for organized output")
 	flag.Parse()
+	if *steps < 0 {
+		fmt.Fprintln(os.Stderr, "-steps must be nonnegative")
+		os.Exit(2)
+	}
 
 	pomdp, err := configuredPOMDP(*example, *states, *actions, *observations)
 	if err != nil {
@@ -153,6 +157,8 @@ func main() {
 
 	if err := output.CreateComprehensiveReport(*sessionName, sessionResults); err != nil {
 		logger.Error("Failed to create comprehensive report:", err)
+		_ = logger.Close()
+		os.Exit(1)
 	}
 
 	logger.Info("✅ Simulation completed successfully!")
