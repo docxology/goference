@@ -1,9 +1,10 @@
 # Development setup
 
 The module declares Go `1.26.0` in [go.mod](../../active-goference/go.mod).
-For contributor checks, start with Go `1.27.4` from the
-[official Go downloads](https://go.dev/dl/). Go `1.26.11` is the patch
-used for checks on the maintained Go 1.26 series.
+Use Go `1.27.4` and `1.26.11` from the
+[official Go downloads](https://go.dev/dl/) to check the current checkout.
+Put one version at a time on your `PATH`, confirm it with `go version`, and
+run the same commands with each toolchain.
 
 ```bash
 git clone https://github.com/docxology/goference.git
@@ -26,11 +27,12 @@ The download step fills the module cache using the repository's
 [dependency checksums](../../active-goference/go.sum). The subsequent steps
 use that cache with the module proxy disabled.
 
-On Linux amd64 at signed revision
-[`49e84f8c`](https://github.com/docxology/goference/commit/49e84f8c33b8e94b5af3f38f79616166fba89fc8),
-both versions passed module verification, the build, all 77 tests and subtests,
-vet, and four standalone demos. CLI checks covered custom labels, zero and
-negative step counts, and a blocked report destination.
+[PR #18](https://github.com/docxology/goference/pull/18) records three isolated
+CLI runs with Go `1.26.11`. GitHub records a signed merge at
+[`49e84f8c`](https://github.com/docxology/goference/commit/49e84f8c33b8e94b5af3f38f79616166fba89fc8).
+The reported exit statuses were `2` for negative steps, `0` for a successful
+one-step run, and `1` for an unwritable report destination. Use the checks above
+to qualify the current checkout.
 
 The standalone files in `examples/` have the `ignore` build constraint.
 Recursive module builds and tests skip those files. Run a standalone example
