@@ -11,8 +11,11 @@
 - `MinimizeFreeEnergy(pomdp, belief)` by scoring candidate single-action
   policies using the sum of VFE and EFE.
 
-The constructor stores the tolerance and iteration limit. The current
-`MinimizeFreeEnergy` performs one pass over the actions. The entropy helper
-adds observation masses across states and uses those accumulated masses
-directly with the natural logarithm. See the
-[mathematical boundaries](../math/foundations.md) before interpreting the scores.
+The model prior gives equal weight to each state. The policy KL term compares
+the transition-predicted weights from that prior with the prior itself. The
+variational score, expected score, and KL helper use natural logarithms.
+The entropy helper adds observation masses across states and uses those
+accumulated masses directly. The constructor stores the tolerance and
+iteration limit. `MinimizeFreeEnergy` performs one pass over the actions.
+See the [mathematical boundaries](../math/foundations.md) before interpreting
+the scores.
