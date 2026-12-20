@@ -28,8 +28,8 @@ The download step fills the module cache using the repository's
 use that cache with the module proxy disabled.
 
 [PR #18](https://github.com/docxology/goference/pull/18) records three isolated
-CLI runs with Go `1.26.11` for its
-[signed merge](https://github.com/docxology/goference/commit/49e84f8c33b8e94b5af3f38f79616166fba89fc8).
+CLI runs with Go `1.26.11`. GitHub records a signed merge at
+[`49e84f8c`](https://github.com/docxology/goference/commit/49e84f8c33b8e94b5af3f38f79616166fba89fc8).
 The reported exit statuses were `2` for negative steps, `0` for a successful
 one-step run, and `1` for an unwritable report destination. Use the checks above
 to qualify the current checkout.
