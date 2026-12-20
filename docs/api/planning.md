@@ -8,6 +8,10 @@ rounded belief key. A later step at the same key can replace an earlier
 choice. `PredictNextBelief` accumulates weighted transition entries. Missing
 entries contribute zero and the result is returned without normalization.
 
+The rollout keys each candidate policy by its current belief. The expected
+free-energy scorer looks up the action at the uniform prior. A candidate
+stored at a different rounded belief can therefore leave that lookup empty.
+
 `SoftmaxActionSelection` offers a separate temperature-based draw. Use a
 positive temperature and a nonempty action list. `SelectBestAction` keeps the
 first action encountered when the lowest scores tie.
