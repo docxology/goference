@@ -11,6 +11,8 @@ outputs and an unused location for the Template engine. From the Goference
 repository root:
 
 ```bash
+(
+set -eu
 GOFERENCE_ROOT="$(pwd -P)"
 TEMPLATE_ROOT="$GOFERENCE_ROOT/../goference-render-template"
 git clone https://github.com/docxology/template.git "$TEMPLATE_ROOT"
@@ -27,6 +29,7 @@ mkdir -p projects/working
 ln -s "$GOFERENCE_ROOT" projects/working/goference
 uv run --no-sync python scripts/pipeline/stage_03_render.py --project working/goference --skip-manuscript-hydration
 uv run --no-sync python scripts/pipeline/stage_04_validate.py --project working/goference
+)
 ```
 
 Keep the checkout directory and the `working/goference` alias both named
