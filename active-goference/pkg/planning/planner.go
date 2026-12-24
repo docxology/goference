@@ -66,7 +66,7 @@ func (pp *PolicyPlannerImpl) selectBestAction(pomdp *core.POMDP, belief core.Bel
 		actionPolicy.SetAction(belief, action)
 
 		// Compute expected free energy
-		efe := pp.InferenceEngine.ComputeExpectedFreeEnergy(pomdp, actionPolicy)
+		efe := pp.InferenceEngine.ComputeExpectedFreeEnergy(pomdp, belief, actionPolicy)
 
 		if efe < minEFE {
 			minEFE = efe
@@ -103,7 +103,7 @@ func (pp *PolicyPlannerImpl) SoftmaxActionSelection(pomdp *core.POMDP, belief co
 	for _, action := range pomdp.Actions {
 		actionPolicy := core.NewPolicy()
 		actionPolicy.SetAction(belief, action)
-		efe := pp.InferenceEngine.ComputeExpectedFreeEnergy(pomdp, actionPolicy)
+		efe := pp.InferenceEngine.ComputeExpectedFreeEnergy(pomdp, belief, actionPolicy)
 		// Lower EFE is better, so negate for softmax
 		actionScores[action] = -efe
 	}
@@ -151,11 +151,11 @@ func (pp *PolicyPlannerImpl) mergePolicies(policy1, policy2 core.Policy) core.Po
 	merged := core.NewPolicy()
 
 	// Simple merge: prioritize policy2
-	for beliefStr, action := range policy1.Actions {
-		merged.Actions[beliefStr] = action
+	for _, entry := range policy1.Entries() {
+		merged.SetAction(entry.Belief, entry.Action)
 	}
-	for beliefStr, action := range policy2.Actions {
-		merged.Actions[beliefStr] = action
+	for _, entry := range policy2.Entries() {
+		merged.SetAction(entry.Belief, entry.Action)
 	}
 
 	return merged

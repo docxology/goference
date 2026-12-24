@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -18,52 +19,53 @@ type Logger struct {
 	timingLogFile *os.File
 }
 
-// NewLogger creates a new logger with organized output
-func NewLogger() *Logger {
-	// Ensure output directory exists
-	outputDir := "output/logs"
+// NewLogger creates a logger in the standard output/logs directory.
+func NewLogger() (*Logger, error) {
+	return NewLoggerAt("output/logs")
+}
+
+// NewLoggerAt creates a logger in outputDir.
+func NewLoggerAt(outputDir string) (*Logger, error) {
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
-		log.Fatal(err)
+		return nil, fmt.Errorf("create log directory: %w", err)
 	}
 
-	// Create timestamp for unique log files
 	timestamp := time.Now().Format("2006-01-02_15-04-05")
-
-	// Create main log file
-	mainLogFile, err := os.OpenFile(
-		filepath.Join(outputDir, fmt.Sprintf("active-goference_%s.log", timestamp)),
-		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
-	if err != nil {
-		log.Fatal(err)
+	openFile := func(role string) (*os.File, error) {
+		name := fmt.Sprintf("%s_%s.log", role, timestamp)
+		file, err := os.OpenFile(
+			filepath.Join(outputDir, name),
+			os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
+		if err != nil {
+			return nil, fmt.Errorf("open %s log: %w", role, err)
+		}
+		return file, nil
 	}
 
-	// Create error log file
-	errorLogFile, err := os.OpenFile(
-		filepath.Join(outputDir, fmt.Sprintf("errors_%s.log", timestamp)),
-		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
+	mainLogFile, err := openFile("active-goference")
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
+	}
+	errorLogFile, err := openFile("errors")
+	if err != nil {
+		mainLogFile.Close()
+		return nil, err
+	}
+	debugLogFile, err := openFile("debug")
+	if err != nil {
+		mainLogFile.Close()
+		errorLogFile.Close()
+		return nil, err
+	}
+	timingLogFile, err := openFile("timing")
+	if err != nil {
+		mainLogFile.Close()
+		errorLogFile.Close()
+		debugLogFile.Close()
+		return nil, err
 	}
 
-	// Create debug log file
-	debugLogFile, err := os.OpenFile(
-		filepath.Join(outputDir, fmt.Sprintf("debug_%s.log", timestamp)),
-		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// Create timing log file
-	timingLogFile, err := os.OpenFile(
-		filepath.Join(outputDir, fmt.Sprintf("timing_%s.log", timestamp)),
-		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// Multi-writer: main file and stdout
 	multiWriter := io.MultiWriter(mainLogFile, os.Stdout)
-
 	logger := log.New(multiWriter, "ACTIVE-GOFERENCE: ", log.LstdFlags|log.Lshortfile)
 
 	return &Logger{
@@ -72,7 +74,7 @@ func NewLogger() *Logger {
 		errorLogFile:  errorLogFile,
 		debugLogFile:  debugLogFile,
 		timingLogFile: timingLogFile,
-	}
+	}, nil
 }
 
 // Info logs an info message
@@ -128,14 +130,12 @@ func (l *Logger) Trace(args ...interface{}) {
 	l.Debug(traceArgs...)
 }
 
-// Close closes all log files
+// Close closes all log files.
 func (l *Logger) Close() error {
-	l.mainLogFile.Close()
-	l.errorLogFile.Close()
-	l.debugLogFile.Close()
-	l.timingLogFile.Close()
-	return nil
+	return errors.Join(
+		l.mainLogFile.Close(),
+		l.errorLogFile.Close(),
+		l.debugLogFile.Close(),
+		l.timingLogFile.Close(),
+	)
 }
-
-// Global logger instance
-var Log = NewLogger()

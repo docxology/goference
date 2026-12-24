@@ -21,11 +21,6 @@ type SimplePNGVisualizer struct {
 
 // NewSimplePNGVisualizer creates a new simple PNG visualizer
 func NewSimplePNGVisualizer(outputDir string, width, height int) *SimplePNGVisualizer {
-	if err := os.MkdirAll(outputDir, 0755); err != nil {
-		Log.Error("Failed to create PNG output directory:", err)
-		return nil
-	}
-
 	return &SimplePNGVisualizer{
 		outputDir: outputDir,
 		width:     width,
@@ -33,8 +28,15 @@ func NewSimplePNGVisualizer(outputDir string, width, height int) *SimplePNGVisua
 	}
 }
 
+func (spv *SimplePNGVisualizer) ensureOutputDir() error {
+	return os.MkdirAll(spv.outputDir, 0755)
+}
+
 // GenerateVFECurve generates a simple line chart of VFE over time
 func (spv *SimplePNGVisualizer) GenerateVFECurve(vfeValues []float64, filename string) error {
+	if err := spv.ensureOutputDir(); err != nil {
+		return err
+	}
 	if len(vfeValues) == 0 {
 		return fmt.Errorf("no VFE values to visualize")
 	}
@@ -206,6 +208,9 @@ func (spv *SimplePNGVisualizer) GenerateVFECurve(vfeValues []float64, filename s
 
 // GenerateEFECurve generates a simple line chart of EFE over time
 func (spv *SimplePNGVisualizer) GenerateEFECurve(efeValues []float64, filename string) error {
+	if err := spv.ensureOutputDir(); err != nil {
+		return err
+	}
 	if len(efeValues) == 0 {
 		return fmt.Errorf("no EFE values to visualize")
 	}
@@ -377,6 +382,9 @@ func (spv *SimplePNGVisualizer) GenerateEFECurve(efeValues []float64, filename s
 
 // GenerateBeliefEvolution generates a simple line chart of belief evolution
 func (spv *SimplePNGVisualizer) GenerateBeliefEvolution(beliefs []core.Belief, states []string, filename string) error {
+	if err := spv.ensureOutputDir(); err != nil {
+		return err
+	}
 	if len(beliefs) == 0 || len(states) == 0 {
 		return fmt.Errorf("no beliefs or states to visualize")
 	}
@@ -478,6 +486,9 @@ func (spv *SimplePNGVisualizer) GenerateMultiPanel(
 	observations []string,
 	filename string,
 ) error {
+	if err := spv.ensureOutputDir(); err != nil {
+		return err
+	}
 	// Create 2x2 grid
 	panelWidth := spv.width / 2
 	panelHeight := spv.height / 2
@@ -636,6 +647,3 @@ func (spv *SimplePNGVisualizer) drawBeliefEvolutionPanel(dc *gg.Context, beliefs
 		}
 	}
 }
-
-// Global simple PNG visualizer instance
-var SimplePNGVisualizerInstance = NewSimplePNGVisualizer("output/png_simple", 800, 600)

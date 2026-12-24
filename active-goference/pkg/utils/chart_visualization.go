@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -21,11 +22,6 @@ type ChartVisualizer struct {
 
 // NewChartVisualizer creates a new chart visualizer
 func NewChartVisualizer(outputDir string, width, height int) *ChartVisualizer {
-	if err := os.MkdirAll(outputDir, 0755); err != nil {
-		Log.Error("Failed to create chart output directory:", err)
-		return nil
-	}
-
 	return &ChartVisualizer{
 		outputDir: outputDir,
 		width:     width,
@@ -33,8 +29,15 @@ func NewChartVisualizer(outputDir string, width, height int) *ChartVisualizer {
 	}
 }
 
+func (cv *ChartVisualizer) ensureOutputDir() error {
+	return os.MkdirAll(cv.outputDir, 0755)
+}
+
 // GenerateVFECurve generates a PNG chart of VFE over time
 func (cv *ChartVisualizer) GenerateVFECurve(vfeValues []float64, filename string) error {
+	if err := cv.ensureOutputDir(); err != nil {
+		return err
+	}
 	if len(vfeValues) == 0 {
 		return fmt.Errorf("no VFE values to visualize")
 	}
@@ -100,6 +103,9 @@ func (cv *ChartVisualizer) GenerateVFECurve(vfeValues []float64, filename string
 
 // GenerateEFECurve generates a PNG chart of EFE over time
 func (cv *ChartVisualizer) GenerateEFECurve(efeValues []float64, filename string) error {
+	if err := cv.ensureOutputDir(); err != nil {
+		return err
+	}
 	if len(efeValues) == 0 {
 		return fmt.Errorf("no EFE values to visualize")
 	}
@@ -165,6 +171,9 @@ func (cv *ChartVisualizer) GenerateEFECurve(efeValues []float64, filename string
 
 // GenerateBeliefEvolution generates a PNG chart of belief evolution over time
 func (cv *ChartVisualizer) GenerateBeliefEvolution(beliefs []core.Belief, states []string, filename string) error {
+	if err := cv.ensureOutputDir(); err != nil {
+		return err
+	}
 	if len(beliefs) == 0 || len(states) == 0 {
 		return fmt.Errorf("no beliefs or states to visualize")
 	}
@@ -253,47 +262,51 @@ func (cv *ChartVisualizer) GenerateMultiPanelDashboard(
 ) error {
 	// Create subplots - this would be more complex with the chart library
 	// For now, create separate panels as individual charts
+	var errs []error
 
 	// Generate VFE chart
 	if len(vfeValues) > 0 {
 		if err := cv.GenerateVFECurve(vfeValues, filename+"_vfe"); err != nil {
-			Log.Error("Failed to generate VFE chart:", err)
+			errs = append(errs, fmt.Errorf("generate VFE chart: %w", err))
 		}
 	}
 
 	// Generate EFE chart
 	if len(efeValues) > 0 {
 		if err := cv.GenerateEFECurve(efeValues, filename+"_efe"); err != nil {
-			Log.Error("Failed to generate EFE chart:", err)
+			errs = append(errs, fmt.Errorf("generate EFE chart: %w", err))
 		}
 	}
 
 	// Generate belief evolution chart
 	if len(beliefs) > 0 {
 		if err := cv.GenerateBeliefEvolution(beliefs, pomdp.States, filename+"_beliefs"); err != nil {
-			Log.Error("Failed to generate belief evolution chart:", err)
+			errs = append(errs, fmt.Errorf("generate belief evolution chart: %w", err))
 		}
 	}
 
 	// Generate observations chart
 	if len(observations) > 0 {
 		if err := cv.GenerateObservationsChart(observations, filename+"_observations"); err != nil {
-			Log.Error("Failed to generate observations chart:", err)
+			errs = append(errs, fmt.Errorf("generate observations chart: %w", err))
 		}
 	}
 
 	// Generate actions chart
 	if len(actions) > 0 {
 		if err := cv.GenerateActionsChart(actions, filename+"_actions"); err != nil {
-			Log.Error("Failed to generate actions chart:", err)
+			errs = append(errs, fmt.Errorf("generate actions chart: %w", err))
 		}
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 // GenerateObservationsChart generates a chart of observation sequence
 func (cv *ChartVisualizer) GenerateObservationsChart(observations []string, filename string) error {
+	if err := cv.ensureOutputDir(); err != nil {
+		return err
+	}
 	// Convert observations to numerical values for plotting
 	obsMap := make(map[string]int)
 	obsCount := 0
@@ -371,6 +384,9 @@ func (cv *ChartVisualizer) GenerateObservationsChart(observations []string, file
 
 // GenerateActionsChart generates a chart of action sequence
 func (cv *ChartVisualizer) GenerateActionsChart(actions []string, filename string) error {
+	if err := cv.ensureOutputDir(); err != nil {
+		return err
+	}
 	// Convert actions to numerical values for plotting
 	actionMap := make(map[string]int)
 	actionCount := 0
@@ -455,6 +471,9 @@ func (cv *ChartVisualizer) GenerateStatisticalSummary(
 	actions []string,
 	filename string,
 ) error {
+	if err := cv.ensureOutputDir(); err != nil {
+		return err
+	}
 	// Create a simple bar chart with statistics
 	graph := chart.Chart{
 		Width:  cv.width,
@@ -595,6 +614,3 @@ func calculateBeliefEntropy(belief core.Belief) float64 {
 	}
 	return entropy
 }
-
-// Global chart visualizer instance
-var ChartVisualizerInstance = NewChartVisualizer("output/charts", 1200, 800)

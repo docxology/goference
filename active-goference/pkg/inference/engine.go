@@ -35,12 +35,9 @@ func (ie *InferenceEngineImpl) ComputeVariationalFreeEnergy(pomdp *core.POMDP, b
 
 // ComputeExpectedFreeEnergy computes the expected free energy for a policy
 // G(π) = E_q[H[p(o|s)]] + KL[q(s|π)||p(s)]
-func (ie *InferenceEngineImpl) ComputeExpectedFreeEnergy(pomdp *core.POMDP, policy core.Policy) float64 {
-	// Compute expected entropy of observations
-	expectedEntropy := ie.computeExpectedEntropy(pomdp, policy)
-
-	// Compute KL divergence between predicted and prior beliefs
-	kl := ie.computePolicyKLDivergence(pomdp, policy)
+func (ie *InferenceEngineImpl) ComputeExpectedFreeEnergy(pomdp *core.POMDP, belief core.Belief, policy core.Policy) float64 {
+	expectedEntropy := ie.computeExpectedEntropy(pomdp, belief, policy)
+	kl := ie.computePolicyKLDivergence(pomdp, belief, policy)
 
 	return expectedEntropy + kl
 }
@@ -55,7 +52,7 @@ func (ie *InferenceEngineImpl) MinimizeFreeEnergy(pomdp *core.POMDP, currentBeli
 		policy := core.NewPolicy()
 		policy.SetAction(currentBelief, action)
 		fe := ie.ComputeVariationalFreeEnergy(pomdp, currentBelief, policy)
-		efe := ie.ComputeExpectedFreeEnergy(pomdp, policy)
+		efe := ie.ComputeExpectedFreeEnergy(pomdp, currentBelief, policy)
 
 		totalFE := fe + efe
 
@@ -83,8 +80,8 @@ func (ie *InferenceEngineImpl) ComputeExpectedLogLikelihood(pomdp *core.POMDP, b
 	return ie.computeExpectedLogLikelihood(pomdp, belief, policy)
 }
 
-func (ie *InferenceEngineImpl) ComputeExpectedEntropy(pomdp *core.POMDP, policy core.Policy) float64 {
-	return ie.computeExpectedEntropy(pomdp, policy)
+func (ie *InferenceEngineImpl) ComputeExpectedEntropy(pomdp *core.POMDP, belief core.Belief, policy core.Policy) float64 {
+	return ie.computeExpectedEntropy(pomdp, belief, policy)
 }
 
 func (ie *InferenceEngineImpl) PredictNextBelief(pomdp *core.POMDP, currentBelief core.Belief, policy core.Policy) core.Belief {
@@ -136,48 +133,43 @@ func (ie *InferenceEngineImpl) computeExpectedLogLikelihood(pomdp *core.POMDP, b
 	return expectedLL
 }
 
-func (ie *InferenceEngineImpl) computeExpectedEntropy(pomdp *core.POMDP, policy core.Policy) float64 {
-	expectedEntropy := 0.0
-
-	// Compute entropy of predicted observations
-	for _, action := range pomdp.Actions {
-		selectedAction := policy.GetAction(core.NewBelief(pomdp.States)) // Simplified
-		if selectedAction != action {
-			continue
-		}
-
-		// Compute observation distribution
-		obsDist := make(map[string]float64)
-		totalProb := 0.0
-
-		for _, state := range pomdp.States {
-			if pomdp.ObservationsProb[state] != nil && pomdp.ObservationsProb[state][action] != nil {
-				for obs, prob := range pomdp.ObservationsProb[state][action] {
-					obsDist[obs] += prob // Simplified aggregation
-					totalProb += prob
-				}
-			}
-		}
-
-		// Normalize and compute entropy
-		entropy := 0.0
-		for _, prob := range obsDist {
-			if prob > 0 {
-				entropy -= prob * math.Log(prob)
-			}
-		}
-		expectedEntropy += entropy
+func (ie *InferenceEngineImpl) computeExpectedEntropy(pomdp *core.POMDP, belief core.Belief, policy core.Policy) float64 {
+	action := policy.GetAction(belief)
+	if action == "" {
+		return 0
 	}
 
-	return expectedEntropy
+	obsDist := make([]float64, len(pomdp.Observations))
+	for i, state := range pomdp.States {
+		if pomdp.ObservationsProb[state] == nil || pomdp.ObservationsProb[state][action] == nil {
+			continue
+		}
+		for j, obs := range pomdp.Observations {
+			obsDist[j] += belief[i] * pomdp.ObservationsProb[state][action][obs]
+		}
+	}
+
+	totalProb := 0.0
+	for _, prob := range obsDist {
+		totalProb += prob
+	}
+	if totalProb <= 0 {
+		return 0
+	}
+
+	entropy := 0.0
+	for _, prob := range obsDist {
+		p := prob / totalProb
+		if p > 0 {
+			entropy -= p * math.Log(p)
+		}
+	}
+	return entropy
 }
 
-func (ie *InferenceEngineImpl) computePolicyKLDivergence(pomdp *core.POMDP, policy core.Policy) float64 {
-	// Simplified KL divergence for predicted vs prior beliefs
+func (ie *InferenceEngineImpl) computePolicyKLDivergence(pomdp *core.POMDP, belief core.Belief, policy core.Policy) float64 {
 	prior := ie.getPrior(pomdp)
-
-	// Predict next belief based on policy
-	predictedBelief := ie.predictNextBelief(pomdp, prior, policy)
+	predictedBelief := ie.predictNextBelief(pomdp, belief, policy)
 
 	return ie.computeKLDivergence(predictedBelief, prior)
 }

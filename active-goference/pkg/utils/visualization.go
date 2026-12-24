@@ -82,8 +82,8 @@ func VisualizePolicy(policy core.Policy, pomdp *core.POMDP) string {
 	sb.WriteString("Policy:\n")
 	sb.WriteString("=======\n")
 
-	for beliefStr, action := range policy.Actions {
-		sb.WriteString(fmt.Sprintf("Belief %s -> Action: %s\n", beliefStr, action))
+	for _, entry := range policy.Entries() {
+		sb.WriteString(fmt.Sprintf("Belief %s -> Action: %s\n", core.FormatBelief(entry.Belief), entry.Action))
 	}
 
 	return sb.String()

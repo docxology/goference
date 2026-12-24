@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"active-goference/pkg/belief"
 	"active-goference/pkg/core"
@@ -14,8 +15,14 @@ func main() {
 	fmt.Println("🧪 Testing Active Goference with comprehensive output...")
 
 	// Initialize logger and output manager
-	logger := utils.Log
+	logger, err := utils.NewLogger()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
+		os.Exit(1)
+	}
+	defer func() { _ = logger.Close() }()
 	output := utils.Output
+	simplePNG := utils.NewSimplePNGVisualizer("output/png_simple", 800, 600)
 
 	logger.Info("🚀 Starting comprehensive test with organized output")
 
@@ -102,7 +109,7 @@ func main() {
 
 		// Compute free energies and collect for analysis
 		vfe := inferenceEngine.ComputeVariationalFreeEnergy(pomdp, newBelief, policy)
-		efe := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, policy)
+		efe := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, newBelief, policy)
 		vfeValues = append(vfeValues, vfe)
 		efeValues = append(efeValues, efe)
 		logger.Info(utils.VisualizeFreeEnergy(vfe, efe))
@@ -130,7 +137,7 @@ func main() {
 
 	// Compute and save final free energy analysis
 	finalVFE := inferenceEngine.ComputeVariationalFreeEnergy(pomdp, currentBelief, finalPolicy)
-	finalEFE := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, finalPolicy)
+	finalEFE := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, currentBelief, finalPolicy)
 	if err := output.SaveFreeEnergyVisualization(finalVFE, finalEFE, "comprehensive_final_free_energy"); err != nil {
 		logger.Error("Failed to save final free energy:", err)
 	}
@@ -169,28 +176,28 @@ func main() {
 	logger.Info("📊 Generating simple PNG visualizations...")
 
 	// Generate VFE curve
-	if err := utils.SimplePNGVisualizerInstance.GenerateVFECurve(vfeValues, "comprehensive_vfe"); err != nil {
+	if err := simplePNG.GenerateVFECurve(vfeValues, "comprehensive_vfe"); err != nil {
 		logger.Error("Failed to generate VFE curve PNG:", err)
 	} else {
 		logger.Info("✅ VFE curve PNG generated")
 	}
 
 	// Generate EFE curve
-	if err := utils.SimplePNGVisualizerInstance.GenerateEFECurve(efeValues, "comprehensive_efe"); err != nil {
+	if err := simplePNG.GenerateEFECurve(efeValues, "comprehensive_efe"); err != nil {
 		logger.Error("Failed to generate EFE curve PNG:", err)
 	} else {
 		logger.Info("✅ EFE curve PNG generated")
 	}
 
 	// Generate belief evolution
-	if err := utils.SimplePNGVisualizerInstance.GenerateBeliefEvolution(allBeliefs, pomdp.States, "comprehensive_belief_evolution"); err != nil {
+	if err := simplePNG.GenerateBeliefEvolution(allBeliefs, pomdp.States, "comprehensive_belief_evolution"); err != nil {
 		logger.Error("Failed to generate belief evolution PNG:", err)
 	} else {
 		logger.Info("✅ Belief evolution PNG generated")
 	}
 
 	// Generate multi-panel dashboard
-	if err := utils.SimplePNGVisualizerInstance.GenerateMultiPanel(
+	if err := simplePNG.GenerateMultiPanel(
 		"Active Inference Dashboard",
 		allBeliefs, vfeValues, efeValues, observations, "comprehensive_dashboard"); err != nil {
 		logger.Error("Failed to generate dashboard PNG:", err)
