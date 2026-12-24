@@ -5,17 +5,15 @@
 
 - `ComputeVariationalFreeEnergy(pomdp, belief, policy)` from the belief's KL
   divergence against the prior and an expected log-likelihood term.
-- `ComputeExpectedFreeEnergy(pomdp, policy)` from observation entropy and
-  a policy KL term. It looks up the action at the uniform prior for both
-  terms.
+- `ComputeExpectedFreeEnergy(pomdp, belief, policy)` from observation entropy
+  and a policy KL term. Both terms use the supplied current belief.
 - `MinimizeFreeEnergy(pomdp, belief)` by scoring candidate single-action
   policies using the sum of VFE and EFE.
 
-The model prior gives equal weight to each state. The policy KL term compares
-the transition-predicted weights from that prior with the prior itself. The
-variational score, expected score, and KL helper use natural logarithms.
-The entropy helper adds observation masses across states and uses those
-accumulated masses directly. The constructor stores the tolerance and
-iteration limit. `MinimizeFreeEnergy` performs one pass over the actions.
-See the [mathematical boundaries](../math/foundations.md) before interpreting
-the scores.
+The model prior gives equal weight to each state. The entropy term forms a
+belief-weighted observation mixture, normalizes it, and computes entropy over
+that distribution. The policy KL term compares the transition-predicted belief
+with the prior. The variational score, expected score, and KL helper use
+natural logarithms. The constructor stores the tolerance and iteration limit.
+`MinimizeFreeEnergy` performs one pass over the actions. See the
+[mathematical foundations](../math/foundations.md) for the score definitions.

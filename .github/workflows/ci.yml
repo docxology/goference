@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: active-goference
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: active-goference/go.mod
+          cache-dependency-path: active-goference/go.sum
+      - name: Build
+        run: go build -mod=readonly ./...
+      - name: Test
+        run: go test -mod=readonly -count=1 ./...
+      - name: Vet
+        run: go vet -mod=readonly ./...

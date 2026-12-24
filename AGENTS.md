@@ -48,8 +48,9 @@ go tool cover -func=coverage.out
 ```
 
 Six test files cover beliefs, inference, planning, core behaviour, utilities, and
-benchmarks. There is no CI workflow in this repository, so the test suite runs
-only when someone runs it — run it before claiming a change is safe.
+benchmarks. The CI workflow runs `go build`, `go test`, and `go vet` on pull
+requests and pushes to `main`; run the checks locally before claiming a change
+is safe.
 
 ## Layout contract
 

@@ -15,7 +15,7 @@ type PolicyPlanner interface {
 // InferenceEngine defines methods for variational inference
 type InferenceEngine interface {
 	ComputeVariationalFreeEnergy(pomdp *POMDP, belief Belief, policy Policy) float64
-	ComputeExpectedFreeEnergy(pomdp *POMDP, policy Policy) float64
+	ComputeExpectedFreeEnergy(pomdp *POMDP, belief Belief, policy Policy) float64
 	MinimizeFreeEnergy(pomdp *POMDP, belief Belief) (Policy, float64)
 }
 

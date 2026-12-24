@@ -39,7 +39,11 @@ func main() {
 	}
 
 	// Initialize logger and output manager
-	logger := utils.Log
+	logger, err := utils.NewLogger()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
+		os.Exit(1)
+	}
 	output := utils.Output
 
 	logger.Info("🚀 Starting Active Goference simulation")
@@ -88,7 +92,7 @@ func main() {
 		// Act with timing
 		start := time.Now()
 		action, newBelief, policy := agent.Act(ctx, currentBelief, observation)
-		utils.Log.Timing(fmt.Sprintf("Step %d inference", step+1), start)
+		logger.Timing(fmt.Sprintf("Step %d inference", step+1), start)
 
 		// Store belief for heatmap
 		allBeliefs = append(allBeliefs, newBelief)
@@ -101,7 +105,7 @@ func main() {
 
 		// Compute and display free energies
 		vfe := inferenceEngine.ComputeVariationalFreeEnergy(pomdp, newBelief, policy)
-		efe := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, policy)
+		efe := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, newBelief, policy)
 		logger.Info(utils.VisualizeFreeEnergy(vfe, efe))
 
 		// Save detailed trace for this step
@@ -142,7 +146,7 @@ func main() {
 
 	// Compute and save final free energy analysis
 	finalVFE := inferenceEngine.ComputeVariationalFreeEnergy(pomdp, currentBelief, finalPolicy)
-	finalEFE := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, finalPolicy)
+	finalEFE := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, currentBelief, finalPolicy)
 	if err := output.SaveFreeEnergyVisualization(finalVFE, finalEFE, "final_free_energy"); err != nil {
 		logger.Error("Failed to save final free energy visualization:", err)
 	}
@@ -351,10 +355,10 @@ func setupNavigationPOMDP(pomdp *core.POMDP) error {
 		pomdp.AddObservationProb(s2, a2, o1, 0.1),
 
 		// Add navigation rewards
-		pomdp.AddReward(s1, a1, 0.1), // Small cost for moving
-		pomdp.AddReward(s1, a2, 0.0), // No cost for staying
+		pomdp.AddReward(s1, a1, 0.1),  // Small cost for moving
+		pomdp.AddReward(s1, a2, 0.0),  // No cost for staying
 		pomdp.AddReward(s2, a1, -0.1), // Penalty for moving in wrong direction
-		pomdp.AddReward(s2, a2, 0.0), // No cost for staying
+		pomdp.AddReward(s2, a2, 0.0),  // No cost for staying
 	)
 }
 
@@ -384,9 +388,9 @@ func setupExplorationPOMDP(pomdp *core.POMDP) error {
 
 		// Add exploration rewards
 		pomdp.AddReward(s1, a1, -0.1), // Cost of exploration
-		pomdp.AddReward(s1, a2, 0.0), // No cost for staying
-		pomdp.AddReward(s2, a1, 1.0), // Reward for discovering new state
-		pomdp.AddReward(s2, a2, 0.0), // No cost for staying in discovered state
+		pomdp.AddReward(s1, a2, 0.0),  // No cost for staying
+		pomdp.AddReward(s2, a1, 1.0),  // Reward for discovering new state
+		pomdp.AddReward(s2, a2, 0.0),  // No cost for staying in discovered state
 	)
 }
 

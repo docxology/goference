@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"active-goference/pkg/belief"
@@ -15,7 +16,12 @@ import (
 )
 
 func main() {
-	logger := utils.Log
+	logger, err := utils.NewLogger()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
+		os.Exit(1)
+	}
+	defer func() { _ = logger.Close() }()
 	output := utils.Output
 
 	logger.Info("🧭 Running Navigation Active Inference Example")
@@ -67,7 +73,7 @@ func main() {
 		// Act with timing
 		start := time.Now()
 		action, newBelief, policy := agent.Act(nil, currentBelief, observation)
-		utils.Log.Timing(fmt.Sprintf("Navigation step %d", step+1), start)
+		logger.Timing(fmt.Sprintf("Navigation step %d", step+1), start)
 
 		// Log detailed results
 		logger.Info(fmt.Sprintf("📍 Current Position: %s", getCurrentPosition(currentBelief, pomdp.States)))
@@ -78,7 +84,7 @@ func main() {
 
 		// Compute and display free energies
 		vfe := inferenceEngine.ComputeVariationalFreeEnergy(pomdp, newBelief, policy)
-		efe := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, policy)
+		efe := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, newBelief, policy)
 		logger.Info(utils.VisualizeFreeEnergy(vfe, efe))
 
 		// Save detailed trace

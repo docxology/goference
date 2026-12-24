@@ -50,6 +50,30 @@ func TestAddTransitionInvalidState(t *testing.T) {
 	}
 }
 
+func TestAddTransitionRejectsInvalidProbability(t *testing.T) {
+	cases := []struct {
+		name string
+		prob float64
+	}{
+		{"negative", -0.1},
+		{"greater than one", 1.1},
+		{"NaN", math.NaN()},
+		{"positive infinity", math.Inf(1)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pomdp := core.NewPOMDP([]string{"s1", "s2"}, []string{"a1"}, []string{"o1"})
+
+			if err := pomdp.AddTransition("s1", "a1", "s2", tc.prob); err == nil {
+				t.Fatalf("AddTransition(%v) returned nil error", tc.prob)
+			}
+			if _, exists := pomdp.Transitions["s1"]["a1"]["s2"]; exists {
+				t.Fatalf("invalid probability %v was stored", tc.prob)
+			}
+		})
+	}
+}
+
 func TestAddObservationProb(t *testing.T) {
 	pomdp := core.NewPOMDP([]string{"s1", "s2"}, []string{"a1"}, []string{"o1", "o2"})
 
@@ -69,6 +93,30 @@ func TestAddObservationProbInvalidObservation(t *testing.T) {
 	err := pomdp.AddObservationProb("s1", "a1", "o2", 0.7)
 	if err == nil {
 		t.Error("Expected error for invalid observation")
+	}
+}
+
+func TestAddObservationProbRejectsInvalidProbability(t *testing.T) {
+	cases := []struct {
+		name string
+		prob float64
+	}{
+		{"negative", -0.1},
+		{"greater than one", 1.1},
+		{"NaN", math.NaN()},
+		{"positive infinity", math.Inf(1)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pomdp := core.NewPOMDP([]string{"s1", "s2"}, []string{"a1"}, []string{"o1"})
+
+			if err := pomdp.AddObservationProb("s1", "a1", "o1", tc.prob); err == nil {
+				t.Fatalf("AddObservationProb(%v) returned nil error", tc.prob)
+			}
+			if _, exists := pomdp.ObservationsProb["s1"]["a1"]["o1"]; exists {
+				t.Fatalf("invalid probability %v was stored", tc.prob)
+			}
+		})
 	}
 }
 
@@ -170,8 +218,8 @@ func TestPolicySetAction(t *testing.T) {
 	policy := core.NewPolicy()
 	policy.SetAction(belief, "a1")
 
-	if policy.Actions["0.500,0.500"] != "a1" {
-		t.Errorf("Expected action 'a1' for belief, got '%s'", policy.Actions["0.500,0.500"])
+	if policy.GetAction(belief) != "a1" {
+		t.Errorf("Expected action 'a1' for belief, got '%s'", policy.GetAction(belief))
 	}
 }
 
@@ -250,5 +298,33 @@ func TestPolicyWithMultipleBeliefs(t *testing.T) {
 
 	if policy.GetAction(belief2) != "a2" {
 		t.Error("Expected action 'a2' for belief2")
+	}
+}
+
+func TestPolicyDistinctBeliefs(t *testing.T) {
+	policy := core.NewPolicy()
+	belief1 := core.Belief{0.5001, 0.4999}
+	belief2 := core.Belief{0.5002, 0.4998}
+	normalized := core.Belief{99.99, 100.01}
+	normalized.Normalize()
+
+	policy.SetAction(belief1, "a1")
+	policy.SetAction(belief2, "a2")
+	policy.SetAction(normalized, "a3")
+
+	if len(policy.Actions) != 3 {
+		t.Fatalf("got %d policy entries, want 3", len(policy.Actions))
+	}
+	for belief, want := range map[string]struct {
+		belief core.Belief
+		action string
+	}{
+		"close lower": {belief1, "a1"},
+		"close upper": {belief2, "a2"},
+		"normalized":  {normalized, "a3"},
+	} {
+		if got := policy.GetAction(want.belief); got != want.action {
+			t.Errorf("%s belief returned %q, want %q", belief, got, want.action)
+		}
 	}
 }

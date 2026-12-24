@@ -39,13 +39,14 @@ func TestComputeExpectedFreeEnergy(t *testing.T) {
 	pomdp := core.NewPOMDP([]string{"s1", "s2"}, []string{"a1"}, []string{"o1"})
 	engine := inference.NewInferenceEngine(1e-6, 100)
 
+	belief := core.Belief{0.5, 0.5}
 	policy := core.NewPolicy()
-	policy.SetAction(core.Belief{0.5, 0.5}, "a1")
+	policy.SetAction(belief, "a1")
 
-	efe := engine.ComputeExpectedFreeEnergy(pomdp, policy)
+	efe := engine.ComputeExpectedFreeEnergy(pomdp, belief, policy)
 
-	if math.IsInf(efe, 0) {
-		t.Error("EFE should be finite")
+	if math.IsInf(efe, 0) || math.IsNaN(efe) {
+		t.Fatal("EFE should be finite")
 	}
 }
 
@@ -102,10 +103,11 @@ func TestExpectedEntropy(t *testing.T) {
 	pomdp.AddObservationProb("s2", "a1", "o1", 0.2)
 
 	engine := inference.NewInferenceEngine(1e-6, 100)
+	belief := core.Belief{0.5, 0.5}
 	policy := core.NewPolicy()
-	policy.SetAction(core.Belief{0.5, 0.5}, "a1")
+	policy.SetAction(belief, "a1")
 
-	entropy := engine.ComputeExpectedEntropy(pomdp, policy)
+	entropy := engine.ComputeExpectedEntropy(pomdp, belief, policy)
 
 	if entropy < 0 {
 		t.Errorf("Expected entropy should be non-negative, got %f", entropy)
@@ -131,4 +133,74 @@ func TestInferencePredictNextBelief(t *testing.T) {
 	if predicted[0] < 0 || predicted[1] < 0 {
 		t.Error("Predicted beliefs should be non-negative")
 	}
+}
+
+func TestExpectedFreeEnergyUsesNormalizedPredictedObservations(t *testing.T) {
+	pomdp := observationModel(t, 1)
+	engine := inference.NewInferenceEngine(1e-6, 100)
+	belief := core.Belief{0.6, 0.4}
+	policy := core.NewPolicy()
+	policy.SetAction(belief, "a1")
+
+	entropy := engine.ComputeExpectedEntropy(pomdp, belief, policy)
+	probability := (0.6*0.4 + 0.4*0.1) / (0.6*(0.4+0.1) + 0.4*(0.1+0.2))
+	wantEntropy := -probability*math.Log(probability) - (1-probability)*math.Log(1-probability)
+	if math.Abs(entropy-wantEntropy) > 1e-12 {
+		t.Fatalf("expected entropy = %v, want %v", entropy, wantEntropy)
+	}
+
+	efe := engine.ComputeExpectedFreeEnergy(pomdp, belief, policy)
+	if math.IsNaN(efe) || math.IsInf(efe, 0) {
+		t.Fatalf("EFE is not finite: %v", efe)
+	}
+}
+
+func TestExpectedFreeEnergyInvariantToObservationRowScaling(t *testing.T) {
+	engine := inference.NewInferenceEngine(1e-6, 100)
+	belief := core.Belief{0.6, 0.4}
+	policy := core.NewPolicy()
+	policy.SetAction(belief, "a1")
+
+	original := engine.ComputeExpectedFreeEnergy(observationModel(t, 1), belief, policy)
+	scaled := engine.ComputeExpectedFreeEnergy(observationModel(t, 2), belief, policy)
+	if math.Abs(original-scaled) > 1e-12 {
+		t.Fatalf("EFE changed after common row scaling: %v != %v", original, scaled)
+	}
+}
+
+func observationModel(t *testing.T, scale float64) *core.POMDP {
+	t.Helper()
+	pomdp := core.NewPOMDP([]string{"s1", "s2"}, []string{"a1", "a2"}, []string{"o1", "o2"})
+	rows := []struct {
+		state, action, observation string
+		prob                       float64
+	}{
+		{"s1", "a1", "o1", 0.4},
+		{"s1", "a1", "o2", 0.1},
+		{"s2", "a1", "o1", 0.1},
+		{"s2", "a1", "o2", 0.2},
+		{"s1", "a2", "o1", 0.2},
+		{"s1", "a2", "o2", 0.2},
+		{"s2", "a2", "o1", 0.2},
+		{"s2", "a2", "o2", 0.2},
+	}
+	for _, row := range rows {
+		if err := pomdp.AddObservationProb(row.state, row.action, row.observation, row.prob*scale); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, state := range pomdp.States {
+		for _, action := range pomdp.Actions {
+			for _, destination := range pomdp.States {
+				prob := 0.0
+				if state == destination {
+					prob = 1
+				}
+				if err := pomdp.AddTransition(state, action, destination, prob); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	return pomdp
 }
