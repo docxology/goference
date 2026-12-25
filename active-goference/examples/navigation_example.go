@@ -4,7 +4,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"time"
 
@@ -63,20 +65,29 @@ func main() {
 	// Run navigation simulation
 	logger.Info("Running navigation active inference simulation...")
 	steps := 15
+	trueState := 0 // position_1
+	goalIndex := 3 // goal
+	previousAction := "stay"
+	goalReached := false
 
 	for step := 0; step < steps; step++ {
 		logger.Info(fmt.Sprintf("🔄 Navigation Step %d/%d", step+1, steps))
 
-		// Simulate observation based on current position
-		observation := simulateNavigationObservation(pomdp, currentBelief)
+		// Generate an observation from the true state and previous action
+		observation := sampleObservation(pomdp, trueState, previousAction)
 
 		// Act with timing
 		start := time.Now()
-		action, newBelief, policy := agent.Act(nil, currentBelief, observation)
+		action, newBelief, policy := agent.ActWithAction(context.Background(), currentBelief, observation, previousAction)
 		logger.Timing(fmt.Sprintf("Navigation step %d", step+1), start)
 
+		// Advance the simulated hidden state with the selected action
+		trueState = sampleTransition(pomdp, trueState, action)
+		previousAction = action
+		currentBelief = newBelief
+
 		// Log detailed results
-		logger.Info(fmt.Sprintf("📍 Current Position: %s", getCurrentPosition(currentBelief, pomdp.States)))
+		logger.Info(fmt.Sprintf("📍 Current Position: %s", pomdp.States[trueState]))
 		logger.Info(fmt.Sprintf("👁️  Observation: %s", observation))
 		logger.Info(fmt.Sprintf("🎯 Action Selected: %s", action))
 		logger.Info("🧠 Updated Belief State:")
@@ -98,12 +109,11 @@ func main() {
 		}
 
 		// Check if goal reached
-		if newBelief[3] > 0.8 { // High confidence in goal state
+		if trueState == goalIndex || newBelief[3] > 0.8 {
+			goalReached = true
 			logger.Info("🎉 Goal reached! Active inference successfully navigated to the target.")
 			break
 		}
-
-		currentBelief = newBelief
 	}
 
 	// Generate comprehensive visualizations
@@ -123,8 +133,8 @@ func main() {
 		"Final Position: %s\n"+
 		"Goal Reached: %t\n"+
 		"Active Inference demonstrated goal-directed behavior through free energy minimization",
-		getCurrentPosition(currentBelief, pomdp.States),
-		currentBelief[3] > 0.8)
+		pomdp.States[trueState],
+		goalReached)
 
 	if err := output.SaveTextToFile(navigationSummary, "navigation_summary", "reports"); err != nil {
 		logger.Error("Failed to save navigation summary:", err)
@@ -138,6 +148,7 @@ func setupNavigationTransitions(pomdp *core.POMDP) {
 	// Forward movement transitions
 	pomdp.AddTransition("position_1", "move_forward", "position_2", 0.9)
 	pomdp.AddTransition("position_1", "move_forward", "position_1", 0.1)
+	pomdp.AddTransition("position_1", "move_backward", "position_1", 1.0)
 	pomdp.AddTransition("position_1", "stay", "position_1", 1.0)
 
 	pomdp.AddTransition("position_2", "move_forward", "position_3", 0.8)
@@ -153,6 +164,7 @@ func setupNavigationTransitions(pomdp *core.POMDP) {
 	pomdp.AddTransition("position_3", "move_backward", "position_3", 0.2)
 
 	pomdp.AddTransition("goal", "stay", "goal", 1.0)
+	pomdp.AddTransition("goal", "move_forward", "goal", 1.0)
 	pomdp.AddTransition("goal", "move_backward", "position_3", 0.1)
 	pomdp.AddTransition("goal", "move_backward", "goal", 0.9)
 }
@@ -161,23 +173,31 @@ func setupNavigationObservations(pomdp *core.POMDP) {
 	// Clear view in early positions
 	pomdp.AddObservationProb("position_1", "move_forward", "clear", 0.9)
 	pomdp.AddObservationProb("position_1", "move_forward", "obstructed", 0.1)
+	pomdp.AddObservationProb("position_1", "move_backward", "clear", 0.9)
+	pomdp.AddObservationProb("position_1", "move_backward", "obstructed", 0.1)
 	pomdp.AddObservationProb("position_1", "stay", "clear", 0.95)
 	pomdp.AddObservationProb("position_1", "stay", "obstructed", 0.05)
 
 	// Some uncertainty in middle positions
-	pomdp.AddObservationProb("position_2", "move_forward", "clear", 0.7)
-	pomdp.AddObservationProb("position_2", "move_forward", "obstructed", 0.3)
-	pomdp.AddObservationProb("position_2", "stay", "clear", 0.8)
-	pomdp.AddObservationProb("position_2", "stay", "obstructed", 0.2)
+	pomdp.AddObservationProb("position_2", "move_forward", "clear", 0.3)
+	pomdp.AddObservationProb("position_2", "move_forward", "obstructed", 0.7)
+	pomdp.AddObservationProb("position_2", "move_backward", "clear", 0.3)
+	pomdp.AddObservationProb("position_2", "move_backward", "obstructed", 0.7)
+	pomdp.AddObservationProb("position_2", "stay", "clear", 0.3)
+	pomdp.AddObservationProb("position_2", "stay", "obstructed", 0.7)
 
 	// Goal becomes visible as we approach
 	pomdp.AddObservationProb("position_3", "move_forward", "goal_visible", 0.6)
 	pomdp.AddObservationProb("position_3", "move_forward", "clear", 0.4)
+	pomdp.AddObservationProb("position_3", "move_backward", "goal_visible", 0.4)
+	pomdp.AddObservationProb("position_3", "move_backward", "clear", 0.6)
 	pomdp.AddObservationProb("position_3", "stay", "goal_visible", 0.8)
 	pomdp.AddObservationProb("position_3", "stay", "clear", 0.2)
 
 	// Goal is clearly visible when reached
+	pomdp.AddObservationProb("goal", "move_forward", "goal_visible", 1.0)
 	pomdp.AddObservationProb("goal", "stay", "goal_visible", 1.0)
+	pomdp.AddObservationProb("goal", "move_backward", "goal_visible", 1.0)
 }
 
 func setupNavigationRewards(pomdp *core.POMDP) {
@@ -193,45 +213,44 @@ func setupNavigationRewards(pomdp *core.POMDP) {
 	pomdp.AddReward("goal", "stay", 10.0) // High reward for reaching goal
 }
 
-func simulateNavigationObservation(pomdp *core.POMDP, belief core.Belief) string {
-	// Simulate realistic observations based on current position belief
-	maxIdx := 0
-	maxProb := 0.0
+func sampleObservation(pomdp *core.POMDP, stateIndex int, action string) string {
+	row := pomdp.ObservationsProb[pomdp.States[stateIndex]][action]
+	if len(row) == 0 {
+		return pomdp.Observations[0]
+	}
 
-	for i, prob := range belief {
-		if prob > maxProb {
-			maxProb = prob
-			maxIdx = i
+	r := rand.Float64()
+	cumulative := 0.0
+	last := pomdp.Observations[0]
+	for _, observation := range pomdp.Observations {
+		prob, ok := row[observation]
+		if !ok || prob <= 0 {
+			continue
+		}
+		last = observation
+		cumulative += prob
+		if r < cumulative {
+			return observation
 		}
 	}
-
-	currentState := pomdp.States[maxIdx]
-
-	// Return observation based on current state
-	switch currentState {
-	case "position_1":
-		return "clear"
-	case "position_2":
-		return "clear" // Sometimes obstructed
-	case "position_3":
-		return "goal_visible"
-	case "goal":
-		return "goal_visible"
-	default:
-		return "clear"
-	}
+	return last
 }
 
-func getCurrentPosition(belief core.Belief, states []string) string {
-	maxIdx := 0
-	maxProb := 0.0
-
-	for i, prob := range belief {
-		if prob > maxProb {
-			maxProb = prob
-			maxIdx = i
+func sampleTransition(pomdp *core.POMDP, stateIndex int, action string) int {
+	row := pomdp.Transitions[pomdp.States[stateIndex]][action]
+	last := stateIndex
+	cumulative := 0.0
+	r := rand.Float64()
+	for index, nextState := range pomdp.States {
+		prob, ok := row[nextState]
+		if !ok || prob <= 0 {
+			continue
+		}
+		last = index
+		cumulative += prob
+		if r < cumulative {
+			return index
 		}
 	}
-
-	return states[maxIdx]
+	return last
 }

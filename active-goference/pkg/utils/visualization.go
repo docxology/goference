@@ -61,8 +61,17 @@ func VisualizeBelief(belief core.Belief, states []string) string {
 	}
 
 	for i, state := range states {
-		prob := belief[i]
-		barLength := int(prob / maxProb * 50)
+		prob := 0.0
+		if i < len(belief) {
+			prob = belief[i]
+		}
+		barLength := 0
+		if maxProb > 0 {
+			barLength = int(prob / maxProb * 50)
+		}
+		if barLength < 0 {
+			barLength = 0
+		}
 		bar := strings.Repeat("█", barLength)
 		sb.WriteString(fmt.Sprintf("%-15s: %6.4f %s\n", state, prob, bar))
 	}

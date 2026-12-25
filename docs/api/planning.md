@@ -11,7 +11,10 @@ entries contribute zero and the result is returned without normalization.
 The rollout keys each candidate policy by its current belief. The expected
 free-energy scorer uses that current belief for both its observation mixture
 and transition prediction. `SoftmaxActionSelection` offers a separate
-temperature-based draw. Use a positive temperature and a nonempty action list.
+temperature-based draw. It shifts scores by the maximum before exponentiation,
+so valid inputs produce finite probabilities that sum to one. A nonpositive or
+non-finite temperature, or a non-finite score, falls back to deterministic
+lowest-EFE selection; an empty action list returns the empty string.
 `SelectBestAction` keeps the first action encountered when the lowest scores
 tie. `HierarchicalPlanning` calls the same greedy planner repeatedly from the
 supplied belief and merges the resulting mappings. `MergePolicies` gives

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 
@@ -95,7 +96,7 @@ func main() {
 		observations = append(observations, observation)
 
 		// Act with previous action for belief updating
-		action, newBelief, policy := agent.ActWithAction(nil, currentBelief, observation, previousAction)
+		action, newBelief, policy := agent.ActWithAction(context.Background(), currentBelief, observation, previousAction)
 		actions = append(actions, action)
 
 		// Update previous action for next iteration
