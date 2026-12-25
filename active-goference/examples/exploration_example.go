@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -64,21 +65,28 @@ func main() {
 	// Run exploration simulation
 	logger.Info("Running exploration active inference simulation...")
 	steps := 20
-	exploredStates := make(map[string]bool)
+	trueState := 0 // known_state
+	exploredStates := map[string]bool{pomdp.States[trueState]: true}
+	previousAction := "stay"
 
 	for step := 0; step < steps; step++ {
 		logger.Info(fmt.Sprintf("🔍 Exploration Step %d/%d", step+1, steps))
 
-		// Simulate observation with some randomness
-		observation := simulateExplorationObservation(pomdp, currentBelief)
+		// Generate an observation from the true state and previous action
+		observation := sampleObservation(pomdp, trueState, previousAction)
 
 		// Act with timing
 		start := time.Now()
-		action, newBelief, policy := agent.Act(nil, currentBelief, observation)
+		action, newBelief, policy := agent.ActWithAction(context.Background(), currentBelief, observation, previousAction)
 		logger.Timing(fmt.Sprintf("Exploration step %d", step+1), start)
 
+		// Advance the simulated hidden state with the selected action
+		trueState = sampleTransition(pomdp, trueState, action)
+		previousAction = action
+		currentBelief = newBelief
+
 		// Track explored states
-		currentPos := getExplorationPosition(newBelief, pomdp.States)
+		currentPos := pomdp.States[trueState]
 		if !exploredStates[currentPos] {
 			exploredStates[currentPos] = true
 			logger.Info(fmt.Sprintf("🗺️  Discovered new state: %s", currentPos))
@@ -106,8 +114,6 @@ func main() {
 			logger.Error("Failed to save step belief:", err)
 		}
 
-		currentBelief = newBelief
-
 		// Check if we've explored enough states
 		if len(exploredStates) >= 3 {
 			logger.Info("🎯 Exploration goal achieved! Agent has discovered multiple states.")
@@ -133,7 +139,7 @@ func main() {
 		"Active Inference demonstrated curiosity-driven exploration\n"+
 		"Information-seeking behavior through expected free energy minimization",
 		len(exploredStates), len(pomdp.States),
-		getExplorationPosition(currentBelief, pomdp.States))
+		pomdp.States[trueState])
 
 	if err := output.SaveTextToFile(explorationSummary, "exploration_summary", "reports"); err != nil {
 		logger.Error("Failed to save exploration summary:", err)
@@ -157,17 +163,21 @@ func setupExplorationTransitions(pomdp *core.POMDP) {
 	pomdp.AddTransition("unknown_state_1", "explore", "unknown_state_2", 0.5)
 	pomdp.AddTransition("unknown_state_1", "explore", "unknown_state_3", 0.3)
 	pomdp.AddTransition("unknown_state_1", "explore", "known_state", 0.2)
+	pomdp.AddTransition("unknown_state_1", "stay", "unknown_state_1", 1.0)
 	pomdp.AddTransition("unknown_state_1", "investigate", "unknown_state_1", 0.8)
 	pomdp.AddTransition("unknown_state_1", "investigate", "unknown_state_2", 0.2)
 
 	pomdp.AddTransition("unknown_state_2", "explore", "unknown_state_3", 0.6)
 	pomdp.AddTransition("unknown_state_2", "explore", "unknown_state_1", 0.3)
 	pomdp.AddTransition("unknown_state_2", "explore", "known_state", 0.1)
+	pomdp.AddTransition("unknown_state_2", "stay", "unknown_state_2", 1.0)
 	pomdp.AddTransition("unknown_state_2", "investigate", "unknown_state_2", 0.9)
+	pomdp.AddTransition("unknown_state_2", "investigate", "unknown_state_3", 0.1)
 
 	pomdp.AddTransition("unknown_state_3", "explore", "unknown_state_1", 0.4)
 	pomdp.AddTransition("unknown_state_3", "explore", "unknown_state_2", 0.4)
 	pomdp.AddTransition("unknown_state_3", "explore", "known_state", 0.2)
+	pomdp.AddTransition("unknown_state_3", "stay", "unknown_state_3", 1.0)
 	pomdp.AddTransition("unknown_state_3", "investigate", "unknown_state_3", 0.7)
 	pomdp.AddTransition("unknown_state_3", "investigate", "known_state", 0.3)
 }
@@ -183,16 +193,22 @@ func setupExplorationObservations(pomdp *core.POMDP) {
 	// Unknown states have novel/confusing observations
 	pomdp.AddObservationProb("unknown_state_1", "explore", "novel", 0.7)
 	pomdp.AddObservationProb("unknown_state_1", "explore", "confusing", 0.3)
+	pomdp.AddObservationProb("unknown_state_1", "stay", "novel", 0.6)
+	pomdp.AddObservationProb("unknown_state_1", "stay", "confusing", 0.4)
 	pomdp.AddObservationProb("unknown_state_1", "investigate", "novel", 0.4)
 	pomdp.AddObservationProb("unknown_state_1", "investigate", "confusing", 0.6)
 
 	pomdp.AddObservationProb("unknown_state_2", "explore", "novel", 0.6)
 	pomdp.AddObservationProb("unknown_state_2", "explore", "rewarding", 0.4)
+	pomdp.AddObservationProb("unknown_state_2", "stay", "novel", 0.6)
+	pomdp.AddObservationProb("unknown_state_2", "stay", "rewarding", 0.4)
 	pomdp.AddObservationProb("unknown_state_2", "investigate", "novel", 0.3)
 	pomdp.AddObservationProb("unknown_state_2", "investigate", "rewarding", 0.7)
 
 	pomdp.AddObservationProb("unknown_state_3", "explore", "confusing", 0.5)
 	pomdp.AddObservationProb("unknown_state_3", "explore", "rewarding", 0.5)
+	pomdp.AddObservationProb("unknown_state_3", "stay", "confusing", 0.5)
+	pomdp.AddObservationProb("unknown_state_3", "stay", "rewarding", 0.5)
 	pomdp.AddObservationProb("unknown_state_3", "investigate", "confusing", 0.2)
 	pomdp.AddObservationProb("unknown_state_3", "investigate", "rewarding", 0.8)
 }
@@ -213,59 +229,44 @@ func setupExplorationRewards(pomdp *core.POMDP) {
 	pomdp.AddReward("unknown_state_3", "investigate", 0.8) // Good reward for exploration
 }
 
-func simulateExplorationObservation(pomdp *core.POMDP, belief core.Belief) string {
-	// Simulate observations with some randomness for exploration
-	maxIdx := 0
-	maxProb := 0.0
-
-	for i, prob := range belief {
-		if prob > maxProb {
-			maxProb = prob
-			maxIdx = i
-		}
+func sampleObservation(pomdp *core.POMDP, stateIndex int, action string) string {
+	row := pomdp.ObservationsProb[pomdp.States[stateIndex]][action]
+	if len(row) == 0 {
+		return pomdp.Observations[0]
 	}
 
-	currentState := pomdp.States[maxIdx]
-
-	// Add some randomness to observations to simulate real-world uncertainty
-	randomness := rand.Float64()
-
-	switch currentState {
-	case "known_state":
-		if randomness < 0.9 {
-			return "familiar"
+	r := rand.Float64()
+	cumulative := 0.0
+	last := pomdp.Observations[0]
+	for _, observation := range pomdp.Observations {
+		prob, ok := row[observation]
+		if !ok || prob <= 0 {
+			continue
 		}
-		return "novel"
-	case "unknown_state_1":
-		if randomness < 0.6 {
-			return "novel"
+		last = observation
+		cumulative += prob
+		if r < cumulative {
+			return observation
 		}
-		return "confusing"
-	case "unknown_state_2":
-		if randomness < 0.5 {
-			return "novel"
-		}
-		return "rewarding"
-	case "unknown_state_3":
-		if randomness < 0.4 {
-			return "confusing"
-		}
-		return "rewarding"
-	default:
-		return "confusing"
 	}
+	return last
 }
 
-func getExplorationPosition(belief core.Belief, states []string) string {
-	maxIdx := 0
-	maxProb := 0.0
-
-	for i, prob := range belief {
-		if prob > maxProb {
-			maxProb = prob
-			maxIdx = i
+func sampleTransition(pomdp *core.POMDP, stateIndex int, action string) int {
+	row := pomdp.Transitions[pomdp.States[stateIndex]][action]
+	last := stateIndex
+	cumulative := 0.0
+	r := rand.Float64()
+	for index, nextState := range pomdp.States {
+		prob, ok := row[nextState]
+		if !ok || prob <= 0 {
+			continue
+		}
+		last = index
+		cumulative += prob
+		if r < cumulative {
+			return index
 		}
 	}
-
-	return states[maxIdx]
+	return last
 }

@@ -1,6 +1,7 @@
 package planning
 
 import (
+	"errors"
 	"math"
 	"math/rand/v2"
 
@@ -97,7 +98,11 @@ func (pp *PolicyPlannerImpl) predictNextBelief(pomdp *core.POMDP, currentBelief 
 
 // SoftmaxActionSelection performs softmax action selection
 func (pp *PolicyPlannerImpl) SoftmaxActionSelection(pomdp *core.POMDP, belief core.Belief) string {
-	actionScores := make(map[string]float64)
+	if len(pomdp.Actions) == 0 {
+		return ""
+	}
+
+	actionScores := make(map[string]float64, len(pomdp.Actions))
 
 	// Compute scores for each action
 	for _, action := range pomdp.Actions {
@@ -108,29 +113,83 @@ func (pp *PolicyPlannerImpl) SoftmaxActionSelection(pomdp *core.POMDP, belief co
 		actionScores[action] = -efe
 	}
 
-	// Compute softmax probabilities
-	expSum := 0.0
-	for _, score := range actionScores {
-		expSum += math.Exp(score / pp.Temperature)
-	}
-
-	probabilities := make(map[string]float64)
-	for action, score := range actionScores {
-		probabilities[action] = math.Exp(score/pp.Temperature) / expSum
+	// An invalid temperature or non-finite score falls back to deterministic
+	// lowest-EFE selection instead of producing NaN probabilities.
+	probabilities, err := softmaxProbabilities(actionScores, pp.Temperature)
+	if err != nil {
+		return bestActionFromScores(pomdp.Actions, actionScores)
 	}
 
 	// Select action based on probabilities
 	r := rand.Float64()
 	cumulative := 0.0
-	for action, prob := range probabilities {
+	fallback := pomdp.Actions[0]
+	fallbackProb := -1.0
+	for _, action := range pomdp.Actions {
+		prob := probabilities[action]
+		if prob > fallbackProb {
+			fallbackProb = prob
+			fallback = action
+		}
+		if prob <= 0 {
+			continue
+		}
 		cumulative += prob
-		if r <= cumulative {
+		if r < cumulative {
 			return action
 		}
 	}
 
-	// Fallback to first action
-	return pomdp.Actions[0]
+	// Floating-point rounding can leave r above the cumulative sum.
+	return fallback
+}
+
+// softmaxProbabilities converts action scores into a normalized distribution,
+// shifting by the maximum score so every exponential remains finite.
+func softmaxProbabilities(scores map[string]float64, temperature float64) (map[string]float64, error) {
+	if math.IsNaN(temperature) || math.IsInf(temperature, 0) || temperature <= 0 {
+		return nil, errors.New("temperature must be finite and positive")
+	}
+	if len(scores) == 0 {
+		return map[string]float64{}, nil
+	}
+
+	maxScore := math.Inf(-1)
+	for _, score := range scores {
+		if math.IsNaN(score) || math.IsInf(score, 0) {
+			return nil, errors.New("action scores must be finite")
+		}
+		if score > maxScore {
+			maxScore = score
+		}
+	}
+
+	probabilities := make(map[string]float64, len(scores))
+	total := 0.0
+	for action, score := range scores {
+		weight := math.Exp((score - maxScore) / temperature)
+		probabilities[action] = weight
+		total += weight
+	}
+	for action, weight := range probabilities {
+		probabilities[action] = weight / total
+	}
+
+	return probabilities, nil
+}
+
+// bestActionFromScores returns the action with the highest score, preserving
+// the supplied action order on ties.
+func bestActionFromScores(actions []string, scores map[string]float64) string {
+	best := actions[0]
+	bestScore := math.Inf(-1)
+	for _, action := range actions {
+		if scores[action] > bestScore {
+			bestScore = scores[action]
+			best = action
+		}
+	}
+	return best
 }
 
 // HierarchicalPlanning performs hierarchical planning

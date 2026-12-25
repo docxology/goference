@@ -10,8 +10,10 @@ go run comprehensive_demo.go
 ```
 
 The basic demo illustrates belief updating with a small discrete state space.
-The navigation demo uses simulated observations and transition probabilities.
-The exploration demo supplies a different likelihood and reward table. The
+The navigation demo advances a simulated hidden state with the selected action
+and samples observations from that state. The exploration demo supplies a
+different likelihood and reward table and tracks the states visited by its
+simulated hidden state. The
 [scoring limits](../math/foundations.md) apply to interpreting those runs.
 
 All four demos write text under `output/`. The basic and comprehensive demos

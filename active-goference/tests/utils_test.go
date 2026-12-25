@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"active-goference/pkg/core"
@@ -109,6 +110,57 @@ func TestVisualizeBelief(t *testing.T) {
 
 	if !containsString(visualization, "Belief State") {
 		t.Error("Expected 'Belief State' in visualization")
+	}
+
+	if got := beliefBarLength(t, visualization, "s1"); got != 50 {
+		t.Errorf("Expected 50 bar blocks for the maximum-probability state, got %d", got)
+	}
+	if got := beliefBarLength(t, visualization, "s2"); got != 33 {
+		t.Errorf("Expected 33 bar blocks for the smaller state, got %d", got)
+	}
+}
+
+func beliefBarLength(t *testing.T, visualization, state string) int {
+	t.Helper()
+	for _, line := range strings.Split(visualization, "\n") {
+		if strings.HasPrefix(line, state+" ") {
+			return strings.Count(line, "█")
+		}
+	}
+	t.Fatalf("state %q not found in %q", state, visualization)
+	return 0
+}
+
+func TestVisualizeBeliefZeroTotal(t *testing.T) {
+	visualization := utils.VisualizeBelief(core.Belief{0, 0}, []string{"s1", "s2"})
+
+	if !containsString(visualization, "s1") || !containsString(visualization, "s2") {
+		t.Errorf("Expected both state labels, got %q", visualization)
+	}
+	if containsString(visualization, "NaN") {
+		t.Errorf("Expected no NaN in zero-total visualization, got %q", visualization)
+	}
+}
+
+func TestVisualizeBeliefEmpty(t *testing.T) {
+	visualization := utils.VisualizeBelief(core.Belief{}, []string{"s1", "s2"})
+
+	if !containsString(visualization, "s1") || !containsString(visualization, "s2") {
+		t.Errorf("Expected both state labels, got %q", visualization)
+	}
+}
+
+func TestVisualizeBeliefShorterThanStates(t *testing.T) {
+	visualization := utils.VisualizeBelief(core.Belief{0.6}, []string{"s1", "s2"})
+
+	if got := beliefBarLength(t, visualization, "s1"); got != 50 {
+		t.Errorf("Expected full bar for the first state, got %d", got)
+	}
+	if got := beliefBarLength(t, visualization, "s2"); got != 0 {
+		t.Errorf("Expected an empty bar for the missing state, got %d", got)
+	}
+	if !containsString(visualization, "s2             : 0.0000") {
+		t.Errorf("Expected zero probability for the missing state, got %q", visualization)
 	}
 }
 

@@ -88,6 +88,60 @@ func TestSoftmaxActionSelection(t *testing.T) {
 	}
 }
 
+func TestSoftmaxActionSelectionInvalidTemperatureFallsBackToLowestEFE(t *testing.T) {
+	pomdp := core.NewPOMDP([]string{"s1", "s2"}, []string{"a1", "a2"}, []string{"o1", "o2"})
+	observations := []struct {
+		state, action, observation string
+		prob                       float64
+	}{
+		{"s1", "a1", "o1", 0.9},
+		{"s1", "a1", "o2", 0.1},
+		{"s2", "a1", "o1", 0.5},
+		{"s2", "a1", "o2", 0.5},
+		{"s1", "a2", "o1", 0.5},
+		{"s1", "a2", "o2", 0.5},
+		{"s2", "a2", "o1", 0.1},
+		{"s2", "a2", "o2", 0.9},
+	}
+	for _, obs := range observations {
+		if err := pomdp.AddObservationProb(obs.state, obs.action, obs.observation, obs.prob); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, state := range pomdp.States {
+		for _, action := range pomdp.Actions {
+			for _, destination := range pomdp.States {
+				prob := 0.0
+				if state == destination {
+					prob = 1
+				}
+				if err := pomdp.AddTransition(state, action, destination, prob); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+
+	engine := inference.NewInferenceEngine(1e-6, 100)
+	belief := core.Belief{0.9, 0.1}
+	for _, temperature := range []float64{0, -1} {
+		planner := planning.NewPolicyPlanner(1, temperature, engine)
+		if got := planner.SoftmaxActionSelection(pomdp, belief); got != "a1" {
+			t.Errorf("temperature %v selected %q, want a1", temperature, got)
+		}
+	}
+}
+
+func TestSoftmaxActionSelectionEmptyActions(t *testing.T) {
+	pomdp := core.NewPOMDP([]string{"s1"}, nil, []string{"o1"})
+	engine := inference.NewInferenceEngine(1e-6, 100)
+	planner := planning.NewPolicyPlanner(1, 1.0, engine)
+
+	if got := planner.SoftmaxActionSelection(pomdp, core.Belief{1}); got != "" {
+		t.Errorf("expected empty action, got %q", got)
+	}
+}
+
 func TestHierarchicalPlanning(t *testing.T) {
 	pomdp := core.NewPOMDP([]string{"s1", "s2"}, []string{"a1", "a2"}, []string{"o1"})
 	engine := inference.NewInferenceEngine(1e-6, 100)

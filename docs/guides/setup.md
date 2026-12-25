@@ -35,8 +35,19 @@ one-step run, and `1` for an unwritable report destination. Use the checks above
 to qualify the current checkout.
 
 The standalone files in `examples/` have the `ignore` build constraint.
-Recursive module builds and tests skip those files. Run a standalone example
-by file as shown in the [examples guide](../examples/README.md).
+Recursive module builds and tests skip those files, so compile and smoke-run
+them explicitly:
+
+```bash
+mkdir -p /tmp/goference-examples
+go build -mod=readonly -o /tmp/goference-examples/basic examples/basic_example.go
+go build -mod=readonly -o /tmp/goference-examples/navigation examples/navigation_example.go
+go build -mod=readonly -o /tmp/goference-examples/exploration examples/exploration_example.go
+(cd /tmp/goference-examples && ./basic && ./navigation && ./exploration)
+```
+
+The CI workflow runs the same compile and smoke-run steps. Run a standalone
+example directly by file as shown in the [examples guide](../examples/README.md).
 
 For package coverage and benchmark runs from the module directory:
 

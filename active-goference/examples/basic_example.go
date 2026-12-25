@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"time"
@@ -98,7 +99,7 @@ func main() {
 
 		// Act with previous action for belief updating
 		start := time.Now()
-		action, newBelief, policy := agent.ActWithAction(nil, currentBelief, observation, previousAction)
+		action, newBelief, policy := agent.ActWithAction(context.Background(), currentBelief, observation, previousAction)
 		actions = append(actions, action)
 		logger.Timing(fmt.Sprintf("Basic step %d", step+1), start)
 
