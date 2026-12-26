@@ -1,4 +1,5 @@
 paper:
+  version: "0.1.0"
   title: "Active Goference"
   subtitle: "An Implementation Note on Discrete Belief Updates and Policy Scoring in Go"
   description: "A technical note on the Goference model, simulated examples, and limits of the current implementation."
@@ -28,3 +29,12 @@ render:
     epub: false
     slides: false
     docx: false
+
+# Standard reading-order manuscript record (docxology public-repository standard).
+files:
+  - 00_abstract.md
+  - 01_context.md
+  - 02_method.md
+  - 03_example.md
+  - 04_limits.md
+  - 99_references.md

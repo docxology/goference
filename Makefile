@@ -1,0 +1,3 @@
+.PHONY: test
+test:
+	cd active-goference && go test -mod=readonly -count=1 ./...
