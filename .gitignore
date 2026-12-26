@@ -17,3 +17,9 @@ Thumbs.db
 
 # Local manuscript rendering
 /output/
+
+active-goference/active-goference
+
+active-goference/**/*.log
+
+active-goference/output/
