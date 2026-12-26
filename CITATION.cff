@@ -9,3 +9,4 @@ authors:
 repository-code: "https://github.com/docxology/goference"
 abstract: "Active inference in Go — discrete belief updating and free-energy scoring for POMDP agents, with categorical, Gaussian, and Dirichlet belief representations on gonum. Greedy policy rollout and simulated examples."
 license: MIT
+version: 0.1.0

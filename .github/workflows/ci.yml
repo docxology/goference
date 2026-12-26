@@ -25,7 +25,8 @@ jobs:
       - name: Build
         run: go build -mod=readonly ./...
       - name: Test
-        run: go test -mod=readonly -count=1 ./...
+        working-directory: .
+        run: make test
       - name: Vet
         run: go vet -mod=readonly ./...
       - name: Build standalone examples

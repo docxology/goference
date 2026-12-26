@@ -1,0 +1,6 @@
+[project]
+name = "goference"
+version = "0.1.0"
+description = "Active Goference is an early-stage Go implementation of discrete active inference for small, simulated partially observable environments. It provides categorical belief updates, free-energy scores, and a greedy policy planner. Gaussian and Dirichlet belief utilities are also avai"
+requires-python = ">=3.11"
+dependencies = []
