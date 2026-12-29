@@ -19,8 +19,10 @@
 It copies the prior, multiplies by each state's likelihood for the supplied
 observation and action, then normalizes. With no observation row for the action
 it uses a unit likelihood for that state. A missing observation in an existing
-row has zero likelihood. Transition propagation happens separately in the
-planner. Supply prior weights in the model's state order and a prior of the
+row has zero likelihood. For a moving state, call the planner's
+`PredictNextBelief` on the previous posterior and applied action before
+conditioning on the next observation. Planning a policy only propagates its
+own rollout. Supply prior weights in the model's state order and a prior of the
 same length. Both discrete normalizers divide only when the sum is positive.
 All-zero weights stay zero. Supply finite nonnegative inputs and handle
 degenerate results before interpreting them as a distribution.

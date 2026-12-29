@@ -150,7 +150,31 @@ func TestSimulatedObservationUsesConfiguredFirstAction(t *testing.T) {
 	if err := model.AddObservationProb("left", "move", "found", 1); err != nil {
 		t.Fatal(err)
 	}
-	if got := simulateObservation(model, core.Belief{1, 0}); got != "found" {
+	if got := simulateObservation(model, core.Belief{1, 0}, "move"); got != "found" {
 		t.Fatalf("got observation %q, want found", got)
+	}
+}
+
+func TestSimulatedObservationWeightsStatesAndUsesAppliedAction(t *testing.T) {
+	model, err := configuredPOMDP("basic", "left,right", "move,wait", "z,a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior := core.Belief{0.5, 0.5}
+	if got := simulateObservation(model, prior, "move"); got != "z" {
+		t.Fatalf("move observation = %q, want z", got)
+	}
+	if got := simulateObservation(model, prior, "wait"); got != "a" {
+		t.Fatalf("wait observation = %q, want a", got)
+	}
+	// The most likely state alone favours z, but the weighted distribution favours a.
+	model.ObservationsProb["left"]["move"] = map[string]float64{"z": 0.6, "a": 0.4}
+	model.ObservationsProb["right"]["move"] = map[string]float64{"z": 0, "a": 1}
+	if got := simulateObservation(model, core.Belief{0.6, 0.4}, "move"); got != "a" {
+		t.Fatalf("weighted observation = %q, want a", got)
+	}
+	model.ObservationsProb["left"]["move"] = map[string]float64{"a": 0, "z": 1}
+	if got := simulateObservation(model, prior, "move"); got != "z" {
+		t.Fatalf("tie selected %q, want first configured label z", got)
 	}
 }

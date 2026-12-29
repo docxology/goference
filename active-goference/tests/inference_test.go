@@ -6,6 +6,7 @@ import (
 
 	"active-goference/pkg/core"
 	"active-goference/pkg/inference"
+	"active-goference/pkg/planning"
 )
 
 func TestNewInferenceEngine(t *testing.T) {
@@ -135,7 +136,7 @@ func TestInferencePredictNextBelief(t *testing.T) {
 	}
 }
 
-func TestExpectedFreeEnergyUsesNormalizedPredictedObservations(t *testing.T) {
+func TestExpectedFreeEnergyAveragesNormalizedConditionalEntropies(t *testing.T) {
 	pomdp := observationModel(t, 1)
 	engine := inference.NewInferenceEngine(1e-6, 100)
 	belief := core.Belief{0.6, 0.4}
@@ -143,15 +144,51 @@ func TestExpectedFreeEnergyUsesNormalizedPredictedObservations(t *testing.T) {
 	policy.SetAction(belief, "a1")
 
 	entropy := engine.ComputeExpectedEntropy(pomdp, belief, policy)
-	probability := (0.6*0.4 + 0.4*0.1) / (0.6*(0.4+0.1) + 0.4*(0.1+0.2))
-	wantEntropy := -probability*math.Log(probability) - (1-probability)*math.Log(1-probability)
-	if math.Abs(entropy-wantEntropy) > 1e-12 {
+	binaryEntropy := func(p float64) float64 {
+		return -p*math.Log(p) - (1-p)*math.Log(1-p)
+	}
+	wantEntropy := 0.6*binaryEntropy(0.4/(0.4+0.1)) + 0.4*binaryEntropy(0.1/(0.1+0.2))
+	if math.IsNaN(entropy) || math.Abs(entropy-wantEntropy) > 1e-12 {
 		t.Fatalf("expected entropy = %v, want %v", entropy, wantEntropy)
 	}
 
 	efe := engine.ComputeExpectedFreeEnergy(pomdp, belief, policy)
-	if math.IsNaN(efe) || math.IsInf(efe, 0) {
-		t.Fatalf("EFE is not finite: %v", efe)
+	wantEFE := wantEntropy + 0.6*math.Log(1.2) + 0.4*math.Log(0.8)
+	if math.IsNaN(efe) || math.Abs(efe-wantEFE) > 1e-12 {
+		t.Fatalf("EFE = %v, want %v", efe, wantEFE)
+	}
+}
+
+func TestExpectedFreeEnergyDistinguishesRevealingObservationsFromNoise(t *testing.T) {
+	model := core.NewPOMDP([]string{"left", "right"}, []string{"noise", "reveal"}, []string{"L", "R"})
+	for i, state := range model.States {
+		for _, action := range model.Actions {
+			if err := model.AddTransition(state, action, state, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, obs := range model.Observations {
+			if err := model.AddObservationProb(state, "noise", obs, 0.5); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := model.AddObservationProb(state, "reveal", model.Observations[i], 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	engine := inference.NewInferenceEngine(1e-6, 100)
+	belief := core.NewBelief(model.States)
+	policy := core.NewPolicy()
+	for action, want := range map[string]float64{"reveal": 0, "noise": math.Ln2} {
+		policy.SetAction(belief, action)
+		got := engine.ComputeExpectedFreeEnergy(model, belief, policy)
+		if math.IsNaN(got) || math.Abs(got-want) > 1e-12 {
+			t.Fatalf("EFE(%s) = %v, want %v", action, got, want)
+		}
+	}
+	planner := planning.NewPolicyPlanner(1, 1, engine)
+	if got := planner.SelectBestAction(model, belief); got != "reveal" {
+		t.Fatalf("action = %q, want reveal", got)
 	}
 }
 

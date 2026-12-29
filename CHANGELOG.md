@@ -6,6 +6,16 @@ All notable changes to `goference` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Average conditional observation entropies under the current belief when
+  scoring actions. This can change the selected action.
+- Use the applied action for prediction and deterministic observation selection
+  in the CLI. Equal probabilities follow the configured observation order.
+- Propagate beliefs alongside hidden states in navigation and exploration.
+  The reports record simulated outcomes, including actual goal arrival.
+- Align the CodeMeta license with the MIT license and citation.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

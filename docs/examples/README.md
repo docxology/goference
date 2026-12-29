@@ -13,8 +13,13 @@ The basic demo illustrates belief updating with a small discrete state space.
 The navigation demo advances a simulated hidden state with the selected action
 and samples observations from that state. The exploration demo supplies a
 different likelihood and reward table and tracks the states visited by its
-simulated hidden state. The
-[scoring limits](../math/foundations.md) apply to interpreting those runs.
+simulated hidden state. Both start with a `stay` observation. Each step records
+the posterior for the observed position, then advances the hidden state and
+predicts the next prior with the chosen action. The final belief is that
+prediction after the last move. Navigation counts arrival only when the
+simulated position reaches the goal. Exploration counts the starting state
+among the distinct visits. See the [scoring limits](../math/foundations.md)
+when interpreting those outcomes.
 
 All four demos write text under `output/`. The basic and comprehensive demos
 also write PNGs under `output/png_simple/`. New runs use timestamped paths in
