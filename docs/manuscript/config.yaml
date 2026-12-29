@@ -1,5 +1,5 @@
 paper:
-  version: "0.1.0"
+  version: "2026.12.29"
   title: "Active Goference"
   subtitle: "An Implementation Note on Discrete Belief Updates and Policy Scoring in Go"
   description: "A technical note on the Goference model, simulated examples, and limits of the current implementation."
