@@ -3,7 +3,7 @@
   "@type": "SoftwareSourceCode",
   "name": "goference",
   "description": "Active Goference is an early-stage Go implementation of discrete active inference for small, simulated partially observable environments. It provides categorical belief updates, free-energy scores, and a greedy policy planner. Gaussian and Dirichlet belief utilities are also avai",
-  "version": "0.1.0",
+  "version": "2026.12.29",
   "license": "https://spdx.org/licenses/Apache-2.0",
   "codeRepository": "https://github.com/docxology/goference",
   "author": [
