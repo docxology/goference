@@ -34,10 +34,13 @@ back to either. The example reports all three labels in `pomdp_config`.
 For other state, action, or observation counts, use `core.NewPOMDP` and supply
 the model tables explicitly in Go.
 
-The runner calls `Act` without a previous action on each step. The built-in
-models specify observation rows for the named actions, so the belief updater
-uses unit likelihood and leaves the normalized belief unchanged. The standalone
-basic and comprehensive demos carry the previous action into `ActWithAction`.
+The runner selects an initial action from the uniform belief. Each step
+predicts a prior through the applied action and picks the observation with
+the highest probability averaged over that prior. Ties follow the configured
+observation order. `ActWithAction` conditions on the same applied action and
+observation, then selects the next action. The log distinguishes the applied
+action from the next selection. This CLI simulation is deterministic. The
+standalone navigation and exploration demos sample a hidden state.
 
 Runs write logs, step traces, text visualizations, and a report under `output/`
 relative to the module working directory. See the [examples guide](../examples/README.md)

@@ -34,7 +34,7 @@ func (ie *InferenceEngineImpl) ComputeVariationalFreeEnergy(pomdp *core.POMDP, b
 }
 
 // ComputeExpectedFreeEnergy computes the expected free energy for a policy
-// G(π) = E_q[H[p(o|s)]] + KL[q(s|π)||p(s)]
+// G(π) = E_q(s)[H[p(o|s,a)]] + KL[q(s'|a)||p(s')] for a = π(q).
 func (ie *InferenceEngineImpl) ComputeExpectedFreeEnergy(pomdp *core.POMDP, belief core.Belief, policy core.Policy) float64 {
 	expectedEntropy := ie.computeExpectedEntropy(pomdp, belief, policy)
 	kl := ie.computePolicyKLDivergence(pomdp, belief, policy)
@@ -139,32 +139,26 @@ func (ie *InferenceEngineImpl) computeExpectedEntropy(pomdp *core.POMDP, belief 
 		return 0
 	}
 
-	obsDist := make([]float64, len(pomdp.Observations))
+	// Normalize each conditional row separately before averaging its entropy.
+	expected := 0.0
 	for i, state := range pomdp.States {
-		if pomdp.ObservationsProb[state] == nil || pomdp.ObservationsProb[state][action] == nil {
+		row := pomdp.ObservationsProb[state][action]
+		total := 0.0
+		for _, obs := range pomdp.Observations {
+			total += row[obs]
+		}
+		if total <= 0 {
 			continue
 		}
-		for j, obs := range pomdp.Observations {
-			obsDist[j] += belief[i] * pomdp.ObservationsProb[state][action][obs]
+		entropy := 0.0
+		for _, obs := range pomdp.Observations {
+			if p := row[obs] / total; p > 0 {
+				entropy -= p * math.Log(p)
+			}
 		}
+		expected += belief[i] * entropy
 	}
-
-	totalProb := 0.0
-	for _, prob := range obsDist {
-		totalProb += prob
-	}
-	if totalProb <= 0 {
-		return 0
-	}
-
-	entropy := 0.0
-	for _, prob := range obsDist {
-		p := prob / totalProb
-		if p > 0 {
-			entropy -= p * math.Log(p)
-		}
-	}
-	return entropy
+	return expected
 }
 
 func (ie *InferenceEngineImpl) computePolicyKLDivergence(pomdp *core.POMDP, belief core.Belief, policy core.Policy) float64 {
