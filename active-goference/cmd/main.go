@@ -83,23 +83,26 @@ func main() {
 	logger.Info("=== Starting Active Inference Simulation ===")
 	logger.Info(fmt.Sprintf("Running %d steps with example: %s", *steps, *example))
 
+	action := policyPlanner.SelectBestAction(pomdp, currentBelief)
 	for step := 0; step < *steps; step++ {
 		logger.Info(fmt.Sprintf("🔄 Step %d/%d", step+1, *steps))
 
-		// Simulate observation (in practice, this would come from environment)
-		observation := simulateObservation(pomdp, currentBelief)
+		// Predict and observe under the same action before choosing the next one.
+		prior := policyPlanner.PredictNextBelief(pomdp, currentBelief, action)
+		observation := simulateObservation(pomdp, prior, action)
 
 		// Act with timing
 		start := time.Now()
-		action, newBelief, policy := agent.Act(ctx, currentBelief, observation)
+		nextAction, newBelief, policy := agent.ActWithAction(ctx, prior, observation, action)
 		logger.Timing(fmt.Sprintf("Step %d inference", step+1), start)
 
 		// Store belief for heatmap
 		allBeliefs = append(allBeliefs, newBelief)
 
 		// Log results with detailed information
+		logger.Info(fmt.Sprintf("Action Applied: %s", action))
 		logger.Info(fmt.Sprintf("📊 Observation: %s", observation))
-		logger.Info(fmt.Sprintf("🎯 Action Selected: %s", action))
+		logger.Info(fmt.Sprintf("🎯 Action Selected: %s", nextAction))
 		logger.Info("🧠 Updated Belief State:")
 		logger.Info(utils.VisualizeBelief(newBelief, pomdp.States))
 
@@ -120,6 +123,7 @@ func main() {
 
 		// Update current belief
 		currentBelief = newBelief
+		action = nextAction
 
 		// Brief delay for readability
 		time.Sleep(50 * time.Millisecond)
@@ -394,17 +398,18 @@ func setupExplorationPOMDP(pomdp *core.POMDP) error {
 	)
 }
 
-func simulateObservation(pomdp *core.POMDP, belief core.Belief) string {
-	// More realistic simulation: sample observation based on current belief
-	// In practice, this would come from the actual environment
-	for i, state := range pomdp.States {
-		if belief[i] > 0.5 { // Simplified
-			if pomdp.ObservationsProb[state] != nil {
-				for obs := range pomdp.ObservationsProb[state][pomdp.Actions[0]] {
-					return obs
-				}
-			}
+// simulateObservation chooses the most probable observation under the predicted
+// state distribution. Equal probabilities retain the configured observation order.
+func simulateObservation(pomdp *core.POMDP, prior core.Belief, action string) string {
+	best, bestProbability := "", -1.0
+	for _, observation := range pomdp.Observations {
+		probability := 0.0
+		for i, state := range pomdp.States {
+			probability += prior[i] * pomdp.ObservationsProb[state][action][observation]
+		}
+		if probability > bestProbability {
+			best, bestProbability = observation, probability
 		}
 	}
-	return pomdp.Observations[0]
+	return best
 }

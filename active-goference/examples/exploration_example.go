@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"active-goference/internal/demo"
 	"active-goference/pkg/belief"
 	"active-goference/pkg/core"
 	"active-goference/pkg/inference"
@@ -27,7 +28,7 @@ func main() {
 	output := utils.Output
 
 	logger.Info("🔍 Running Exploration Active Inference Example")
-	logger.Info("This demonstrates information-seeking and curiosity-driven behavior")
+	logger.Info("Tracking the distinct states visited in this simulation")
 
 	// Create an exploration POMDP with unknown states (active inference doesn't use discount factors)
 	pomdp := core.NewPOMDP(
@@ -46,10 +47,10 @@ func main() {
 		logger.Error("Failed to save POMDP config:", err)
 	}
 
-	// Create agent optimized for exploration (high temperature for more random behavior)
+	// PlanPolicy uses greedy action selection.
 	beliefUpdater := belief.NewBeliefUpdater()
 	inferenceEngine := inference.NewInferenceEngine(1e-6, 150)
-	policyPlanner := planning.NewPolicyPlanner(5, 2.0, inferenceEngine) // High temperature for exploration
+	policyPlanner := planning.NewPolicyPlanner(5, 2.0, inferenceEngine)
 	agent := core.NewActiveInferenceAgent(pomdp, beliefUpdater, inferenceEngine, policyPlanner)
 
 	// Initialize belief - start with high uncertainty
@@ -80,10 +81,10 @@ func main() {
 		action, newBelief, policy := agent.ActWithAction(context.Background(), currentBelief, observation, previousAction)
 		logger.Timing(fmt.Sprintf("Exploration step %d", step+1), start)
 
-		// Advance the simulated hidden state with the selected action
-		trueState = sampleTransition(pomdp, trueState, action)
+		// The observation and posterior describe the position before this move.
+		logger.Info(fmt.Sprintf("Observed Position: %s", pomdp.States[trueState]))
+		trueState, currentBelief = demo.Advance(pomdp, policyPlanner, trueState, newBelief, action)
 		previousAction = action
-		currentBelief = newBelief
 
 		// Track explored states
 		currentPos := pomdp.States[trueState]
@@ -93,13 +94,13 @@ func main() {
 		}
 
 		// Log results with exploration focus
-		logger.Info(fmt.Sprintf("📍 Current Position: %s", currentPos))
+		logger.Info(fmt.Sprintf("📍 Position After Action: %s", currentPos))
 		logger.Info(fmt.Sprintf("👁️  Observation: %s", observation))
 		logger.Info(fmt.Sprintf("🎯 Action Selected: %s", action))
-		logger.Info("🧠 Updated Belief State:")
+		logger.Info("🧠 Posterior Before Action:")
 		logger.Info(utils.VisualizeBelief(newBelief, pomdp.States))
 
-		// Compute free energies (exploration should show high epistemic value)
+		// Score the policy at the posterior used to select the action.
 		vfe := inferenceEngine.ComputeVariationalFreeEnergy(pomdp, newBelief, policy)
 		efe := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, newBelief, policy)
 		logger.Info(utils.VisualizeFreeEnergy(vfe, efe))
@@ -116,7 +117,7 @@ func main() {
 
 		// Check if we've explored enough states
 		if len(exploredStates) >= 3 {
-			logger.Info("🎯 Exploration goal achieved! Agent has discovered multiple states.")
+			logger.Info("Visited three distinct states including the starting state.")
 			break
 		}
 	}
@@ -132,22 +133,13 @@ func main() {
 	}
 
 	// Save exploration summary
-	explorationSummary := fmt.Sprintf("Exploration Summary:\n"+
-		"Starting State: known_state\n"+
-		"States Discovered: %d/%d\n"+
-		"Final Position: %s\n"+
-		"Active Inference demonstrated curiosity-driven exploration\n"+
-		"Information-seeking behavior through expected free energy minimization",
-		len(exploredStates), len(pomdp.States),
-		pomdp.States[trueState])
+	explorationSummary := demo.ExplorationSummary(pomdp.States, trueState, len(exploredStates))
 
 	if err := output.SaveTextToFile(explorationSummary, "exploration_summary", "reports"); err != nil {
 		logger.Error("Failed to save exploration summary:", err)
 	}
 
-	logger.Info("✅ Exploration example completed successfully!")
-	logger.Info(fmt.Sprintf("🗺️  Discovered %d out of %d states", len(exploredStates), len(pomdp.States)))
-	logger.Info("📁 Exploration traces and visualizations saved to organized output directories")
+	logger.Info(explorationSummary)
 }
 
 func setupExplorationTransitions(pomdp *core.POMDP) {
@@ -247,25 +239,6 @@ func sampleObservation(pomdp *core.POMDP, stateIndex int, action string) string 
 		cumulative += prob
 		if r < cumulative {
 			return observation
-		}
-	}
-	return last
-}
-
-func sampleTransition(pomdp *core.POMDP, stateIndex int, action string) int {
-	row := pomdp.Transitions[pomdp.States[stateIndex]][action]
-	last := stateIndex
-	cumulative := 0.0
-	r := rand.Float64()
-	for index, nextState := range pomdp.States {
-		prob, ok := row[nextState]
-		if !ok || prob <= 0 {
-			continue
-		}
-		last = index
-		cumulative += prob
-		if r < cumulative {
-			return index
 		}
 	}
 	return last

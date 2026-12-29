@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"active-goference/internal/demo"
 	"active-goference/pkg/belief"
 	"active-goference/pkg/core"
 	"active-goference/pkg/inference"
@@ -27,7 +28,7 @@ func main() {
 	output := utils.Output
 
 	logger.Info("🧭 Running Navigation Active Inference Example")
-	logger.Info("This demonstrates goal-directed navigation behavior")
+	logger.Info("Tracking whether the simulated position reaches the goal")
 
 	// Create a navigation POMDP with 4 states representing positions (active inference doesn't use discount factors)
 	pomdp := core.NewPOMDP(
@@ -68,7 +69,6 @@ func main() {
 	trueState := 0 // position_1
 	goalIndex := 3 // goal
 	previousAction := "stay"
-	goalReached := false
 
 	for step := 0; step < steps; step++ {
 		logger.Info(fmt.Sprintf("🔄 Navigation Step %d/%d", step+1, steps))
@@ -81,16 +81,16 @@ func main() {
 		action, newBelief, policy := agent.ActWithAction(context.Background(), currentBelief, observation, previousAction)
 		logger.Timing(fmt.Sprintf("Navigation step %d", step+1), start)
 
-		// Advance the simulated hidden state with the selected action
-		trueState = sampleTransition(pomdp, trueState, action)
+		// The observation and posterior describe the position before this move.
+		logger.Info(fmt.Sprintf("Observed Position: %s", pomdp.States[trueState]))
+		trueState, currentBelief = demo.Advance(pomdp, policyPlanner, trueState, newBelief, action)
 		previousAction = action
-		currentBelief = newBelief
 
 		// Log detailed results
-		logger.Info(fmt.Sprintf("📍 Current Position: %s", pomdp.States[trueState]))
+		logger.Info(fmt.Sprintf("📍 Position After Action: %s", pomdp.States[trueState]))
 		logger.Info(fmt.Sprintf("👁️  Observation: %s", observation))
 		logger.Info(fmt.Sprintf("🎯 Action Selected: %s", action))
-		logger.Info("🧠 Updated Belief State:")
+		logger.Info("🧠 Posterior Before Action:")
 		logger.Info(utils.VisualizeBelief(newBelief, pomdp.States))
 
 		// Compute and display free energies
@@ -109,9 +109,8 @@ func main() {
 		}
 
 		// Check if goal reached
-		if trueState == goalIndex || newBelief[3] > 0.8 {
-			goalReached = true
-			logger.Info("🎉 Goal reached! Active inference successfully navigated to the target.")
+		if trueState == goalIndex {
+			logger.Info("Simulated position reached the goal.")
 			break
 		}
 	}
@@ -127,21 +126,13 @@ func main() {
 	}
 
 	// Save navigation summary
-	navigationSummary := fmt.Sprintf("Navigation Summary:\n"+
-		"Starting Position: position_1\n"+
-		"Goal Position: goal\n"+
-		"Final Position: %s\n"+
-		"Goal Reached: %t\n"+
-		"Active Inference demonstrated goal-directed behavior through free energy minimization",
-		pomdp.States[trueState],
-		goalReached)
+	navigationSummary := demo.NavigationSummary(pomdp.States, trueState, goalIndex)
 
 	if err := output.SaveTextToFile(navigationSummary, "navigation_summary", "reports"); err != nil {
 		logger.Error("Failed to save navigation summary:", err)
 	}
 
-	logger.Info("✅ Navigation example completed successfully!")
-	logger.Info("📁 Navigation traces and visualizations saved to organized output directories")
+	logger.Info(navigationSummary)
 }
 
 func setupNavigationTransitions(pomdp *core.POMDP) {
@@ -231,25 +222,6 @@ func sampleObservation(pomdp *core.POMDP, stateIndex int, action string) string 
 		cumulative += prob
 		if r < cumulative {
 			return observation
-		}
-	}
-	return last
-}
-
-func sampleTransition(pomdp *core.POMDP, stateIndex int, action string) int {
-	row := pomdp.Transitions[pomdp.States[stateIndex]][action]
-	last := stateIndex
-	cumulative := 0.0
-	r := rand.Float64()
-	for index, nextState := range pomdp.States {
-		prob, ok := row[nextState]
-		if !ok || prob <= 0 {
-			continue
-		}
-		last = index
-		cumulative += prob
-		if r < cumulative {
-			return index
 		}
 	}
 	return last

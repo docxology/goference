@@ -8,7 +8,9 @@ entry within a present row contributes zero weight.
 
 The engine reports a variational free-energy score as divergence from the
 uniform model prior minus its expected log-likelihood term. Its expected
-free-energy score adds an observation-entropy term and a policy divergence.
+free-energy score averages the entropies of the selected action's normalized
+observation rows under the current belief and adds the divergence of the
+transition-predicted belief from the uniform prior.
 The rollout scores actions greedily at each horizon step and predicts the next
 belief from the transition table. The score implementation follows the local
 code contract. More complete formulations of active inference are described in
