@@ -23,3 +23,7 @@ active-goference/active-goference
 active-goference/**/*.log
 
 active-goference/output/
+
+# Generated artifacts
+__pycache__/
+*.pyc
