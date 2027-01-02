@@ -45,6 +45,13 @@ func main() {
 		os.Exit(1)
 	}
 	output := utils.Output
+	outputFailed := false
+	checkOutput := func(message string, err error) {
+		if err != nil {
+			logger.Error(message, err)
+			outputFailed = true
+		}
+	}
 
 	logger.Info("🚀 Starting Active Goference simulation")
 	logger.Info(fmt.Sprintf("Example: %s", *example))
@@ -53,9 +60,7 @@ func main() {
 	logger.Info(fmt.Sprintf("Created POMDP with %d states, %d actions, %d observations", len(pomdp.States), len(pomdp.Actions), len(pomdp.Observations)))
 
 	// Save POMDP configuration
-	if err := output.SavePOMDPVisualization(pomdp, "pomdp_config"); err != nil {
-		logger.Error("Failed to save POMDP visualization:", err)
-	}
+	checkOutput("Failed to save POMDP visualization:", output.SavePOMDPVisualization(pomdp, "pomdp_config"))
 
 	// Create components with real implementations
 	beliefUpdater := belief.NewBeliefUpdater()
@@ -71,9 +76,7 @@ func main() {
 	logger.Info(utils.VisualizeBelief(currentBelief, pomdp.States))
 
 	// Save initial belief visualization
-	if err := output.SaveBeliefVisualization(currentBelief, pomdp.States, "initial_belief"); err != nil {
-		logger.Error("Failed to save initial belief visualization:", err)
-	}
+	checkOutput("Failed to save initial belief visualization:", output.SaveBeliefVisualization(currentBelief, pomdp.States, "initial_belief"))
 
 	// Simulation loop with comprehensive logging and visualization
 	ctx := context.Background()
@@ -112,14 +115,10 @@ func main() {
 		logger.Info(utils.VisualizeFreeEnergy(vfe, efe))
 
 		// Save detailed trace for this step
-		if err := output.SaveDetailedTrace(pomdp, newBelief, policy, vfe, efe, step+1, fmt.Sprintf("step_%d", step+1)); err != nil {
-			logger.Error("Failed to save step trace:", err)
-		}
+		checkOutput("Failed to save step trace:", output.SaveDetailedTrace(pomdp, newBelief, policy, vfe, efe, step+1, fmt.Sprintf("step_%d", step+1)))
 
 		// Save step visualization
-		if err := output.SaveBeliefVisualization(newBelief, pomdp.States, fmt.Sprintf("belief_step_%d", step+1)); err != nil {
-			logger.Error("Failed to save step belief visualization:", err)
-		}
+		checkOutput("Failed to save step belief visualization:", output.SaveBeliefVisualization(newBelief, pomdp.States, fmt.Sprintf("belief_step_%d", step+1)))
 
 		// Update current belief
 		currentBelief = newBelief
@@ -133,27 +132,19 @@ func main() {
 	logger.Info("📈 Generating comprehensive visualizations...")
 
 	// Save belief evolution heatmap
-	if err := output.SaveBeliefHeatmap(allBeliefs, pomdp.States, "belief_evolution"); err != nil {
-		logger.Error("Failed to save belief heatmap:", err)
-	}
+	checkOutput("Failed to save belief heatmap:", output.SaveBeliefHeatmap(allBeliefs, pomdp.States, "belief_evolution"))
 
 	// Save final policy visualization
 	finalPolicy := policyPlanner.PlanPolicy(pomdp, currentBelief)
-	if err := output.SavePolicyVisualization(finalPolicy, pomdp, "final_policy"); err != nil {
-		logger.Error("Failed to save final policy visualization:", err)
-	}
+	checkOutput("Failed to save final policy visualization:", output.SavePolicyVisualization(finalPolicy, pomdp, "final_policy"))
 
 	// Save final belief visualization
-	if err := output.SaveBeliefVisualization(currentBelief, pomdp.States, "final_belief"); err != nil {
-		logger.Error("Failed to save final belief visualization:", err)
-	}
+	checkOutput("Failed to save final belief visualization:", output.SaveBeliefVisualization(currentBelief, pomdp.States, "final_belief"))
 
 	// Compute and save final free energy analysis
 	finalVFE := inferenceEngine.ComputeVariationalFreeEnergy(pomdp, currentBelief, finalPolicy)
 	finalEFE := inferenceEngine.ComputeExpectedFreeEnergy(pomdp, currentBelief, finalPolicy)
-	if err := output.SaveFreeEnergyVisualization(finalVFE, finalEFE, "final_free_energy"); err != nil {
-		logger.Error("Failed to save final free energy visualization:", err)
-	}
+	checkOutput("Failed to save final free energy visualization:", output.SaveFreeEnergyVisualization(finalVFE, finalEFE, "final_free_energy"))
 
 	// Generate session summary
 	sessionResults["total_steps"] = *steps
@@ -163,23 +154,26 @@ func main() {
 	sessionResults["final_efe"] = finalEFE
 	sessionResults["total_free_energy"] = finalVFE + finalEFE
 
-	if err := output.CreateComprehensiveReport(*sessionName, sessionResults); err != nil {
-		logger.Error("Failed to create comprehensive report:", err)
-		_ = logger.Close()
-		os.Exit(1)
-	}
+	checkOutput("Failed to create comprehensive report:", output.CreateComprehensiveReport(*sessionName, sessionResults))
 
-	logger.Info("✅ Simulation completed successfully!")
-	logger.Info("📁 All outputs saved to organized directories:")
-	logger.Info("   📊 Logs: output/logs/")
-	logger.Info("   🖼️  Visualizations: output/visualizations/")
-	logger.Info("   📋 Reports: output/reports/")
-	logger.Info("   🔍 Traces: output/traces/")
-	logger.Info("   📈 Benchmarks: output/benchmarks/")
+	if outputFailed {
+		logger.Error("Simulation completed with incomplete outputs.")
+	} else {
+		logger.Info("✅ Simulation completed successfully!")
+		logger.Info("📁 All outputs saved to organized directories:")
+		logger.Info("   📊 Logs: output/logs/")
+		logger.Info("   🖼️  Visualizations: output/visualizations/")
+		logger.Info("   📋 Reports: output/reports/")
+		logger.Info("   🔍 Traces: output/traces/")
+		logger.Info("   📈 Benchmarks: output/benchmarks/")
+	}
 
 	// Close logger
 	if err := logger.Close(); err != nil {
 		fmt.Printf("Warning: failed to close logger: %v\n", err)
+	}
+	if outputFailed {
+		os.Exit(1)
 	}
 }
 

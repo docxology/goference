@@ -43,5 +43,7 @@ action from the next selection. This CLI simulation is deterministic. The
 standalone navigation and exploration demos sample a hidden state.
 
 Runs write logs, step traces, text visualizations, and a report under `output/`
-relative to the module working directory. See the [examples guide](../examples/README.md)
-for the separate PNG-producing demos.
+relative to the module working directory. If an artifact cannot be written, the
+CLI attempts the remaining writes, reports incomplete output, and exits with
+status 1. See the [examples guide](../examples/README.md) for the separate
+PNG-producing demos.

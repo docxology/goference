@@ -1,13 +1,57 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"active-goference/pkg/core"
 )
+
+func TestCLIReportsIncompleteOutputs(t *testing.T) {
+	const childEnv = "GOFERENCE_TEST_INCOMPLETE_OUTPUTS"
+	if os.Getenv(childEnv) == "1" {
+		flag.CommandLine = flag.NewFlagSet("goference", flag.ExitOnError)
+		os.Args = []string{"goference", "-steps", "0"}
+		main()
+		return
+	}
+
+	workDir := t.TempDir()
+	outputDir := filepath.Join(workDir, "output")
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outputDir, "visualizations"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(executable, "-test.run=^TestCLIReportsIncompleteOutputs$")
+	cmd.Dir = workDir
+	cmd.Env = append(cmd.Environ(), childEnv+"=1")
+	output, err := cmd.CombinedOutput()
+	var exitError *exec.ExitError
+	if !errors.As(err, &exitError) || exitError.ExitCode() != 1 {
+		t.Fatalf("wanted exit code 1, got %v:\n%s", err, output)
+	}
+	if !strings.Contains(string(output), "Simulation completed with incomplete outputs.") ||
+		strings.Contains(string(output), "All outputs saved") {
+		t.Fatalf("wrong output status message:\n%s", output)
+	}
+	reports, err := filepath.Glob(filepath.Join(outputDir, "reports", "comprehensive_report_*.txt"))
+	if err != nil || len(reports) != 1 {
+		t.Fatalf("wanted one report after a visualization failure, got %v, %v", reports, err)
+	}
+}
 
 func TestConfiguredPOMDPRenamesBuiltInSpaces(t *testing.T) {
 	cases := []struct {
