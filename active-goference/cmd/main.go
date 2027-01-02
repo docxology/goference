@@ -27,6 +27,10 @@ func main() {
 	example := flag.String("example", "basic", "Example scenario to run (basic, navigation, exploration)")
 	sessionName := flag.String("session", "default", "Session name for organized output")
 	flag.Parse()
+	if flag.NArg() != 0 {
+		fmt.Fprintf(os.Stderr, "unexpected positional arguments: %q\n", flag.Args())
+		os.Exit(2)
+	}
 	if *steps < 0 {
 		fmt.Fprintln(os.Stderr, "-steps must be nonnegative")
 		os.Exit(2)
