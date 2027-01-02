@@ -8,6 +8,8 @@ All notable changes to `goference` are documented here. The format follows
 
 ### Fixed
 
+- Render a belief evolution PNG for a one-sample history without panicking.
+
 - Reject stale manuscript renders when the configuration or bibliography changes.
 
 - Average conditional observation entropies under the current belief when

@@ -423,6 +423,12 @@ func (spv *SimplePNGVisualizer) GenerateBeliefEvolution(beliefs []core.Belief, s
 		{0.2, 0.8, 0.8}, // Cyan
 	}
 
+	xFinal := margin
+	if len(beliefs) > 1 {
+		xFinal += plotWidth
+	}
+	finalBelief := beliefs[len(beliefs)-1]
+
 	// Plot each state's belief evolution
 	for stateIdx := range states {
 		if stateIdx >= len(colors) {
@@ -450,10 +456,9 @@ func (spv *SimplePNGVisualizer) GenerateBeliefEvolution(beliefs []core.Belief, s
 		}
 
 		// Draw final point
-		if len(beliefs) > 0 && stateIdx < len(beliefs[len(beliefs)-1]) {
-			xFinal := float64(margin + (len(beliefs)-1)*plotWidth/(len(beliefs)-1))
-			yFinal := float64(margin + plotHeight - int(beliefs[len(beliefs)-1][stateIdx]*float64(plotHeight)))
-			dc.DrawCircle(xFinal, yFinal, 3)
+		if stateIdx < len(finalBelief) {
+			yFinal := float64(margin + plotHeight - int(finalBelief[stateIdx]*float64(plotHeight)))
+			dc.DrawCircle(float64(xFinal), yFinal, 3)
 			dc.Fill()
 		}
 
