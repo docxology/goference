@@ -53,6 +53,36 @@ func TestCLIReportsIncompleteOutputs(t *testing.T) {
 	}
 }
 
+func TestCLIRejectsPositionalArguments(t *testing.T) {
+	const childEnv = "GOFERENCE_TEST_POSITIONAL_ARGUMENTS"
+	if os.Getenv(childEnv) == "1" {
+		flag.CommandLine = flag.NewFlagSet("goference", flag.ExitOnError)
+		os.Args = []string{"goference", "basic", "-steps", "1", "-session", "probe"}
+		main()
+		return
+	}
+
+	workDir := t.TempDir()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(executable, "-test.run=^TestCLIRejectsPositionalArguments$")
+	cmd.Dir = workDir
+	cmd.Env = append(cmd.Environ(), childEnv+"=1")
+	output, err := cmd.CombinedOutput()
+	var exitError *exec.ExitError
+	if !errors.As(err, &exitError) || exitError.ExitCode() != 2 {
+		t.Fatalf("wanted exit code 2, got %v:\n%s", err, output)
+	}
+	if !strings.Contains(string(output), "unexpected positional arguments") {
+		t.Fatalf("missing argument error:\n%s", output)
+	}
+	if _, err := os.Stat(filepath.Join(workDir, "output")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("wanted no output directory, got %v", err)
+	}
+}
+
 func TestConfiguredPOMDPRenamesBuiltInSpaces(t *testing.T) {
 	cases := []struct {
 		name            string
