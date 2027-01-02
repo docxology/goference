@@ -8,6 +8,8 @@ All notable changes to `goference` are documented here. The format follows
 
 ### Fixed
 
+- Reject stale manuscript renders when the configuration or bibliography changes.
+
 - Average conditional observation entropies under the current belief when
   scoring actions. This can change the selected action.
 - Use the applied action for prediction and deterministic observation selection
