@@ -111,11 +111,18 @@ func TestGenerateBeliefEvolutionPNG(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			visualizer := utils.NewSimplePNGVisualizer(dir, width, height)
-			const name = "belief.png"
+			const name = "belief"
 			if err := visualizer.GenerateBeliefEvolution(tt.beliefs, []string{"left", "right"}, name); err != nil {
 				t.Fatal(err)
 			}
-			file, err := os.Open(filepath.Join(dir, name))
+			files, err := filepath.Glob(filepath.Join(dir, name+"_*.png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(files) != 1 {
+				t.Fatalf("PNG paths = %v, want one render", files)
+			}
+			file, err := os.Open(files[0])
 			if err != nil {
 				t.Fatal(err)
 			}
