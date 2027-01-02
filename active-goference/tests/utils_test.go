@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,6 +97,38 @@ func TestLoggerWarn(t *testing.T) {
 	logger.Warn("Test warning message")
 
 	// Cannot easily test log output, but ensure no panic
+}
+
+func TestGenerateBeliefEvolutionPNG(t *testing.T) {
+	const width, height = 320, 240
+	for _, tt := range []struct {
+		name    string
+		beliefs []core.Belief
+	}{
+		{name: "single sample", beliefs: []core.Belief{{0.4, 0.6}}},
+		{name: "multiple samples", beliefs: []core.Belief{{0.4, 0.6}, {0.2, 0.8}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			visualizer := utils.NewSimplePNGVisualizer(dir, width, height)
+			const name = "belief.png"
+			if err := visualizer.GenerateBeliefEvolution(tt.beliefs, []string{"left", "right"}, name); err != nil {
+				t.Fatal(err)
+			}
+			file, err := os.Open(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			image, err := png.Decode(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := image.Bounds().Size(); got.X != width || got.Y != height {
+				t.Fatalf("PNG size = %v, want (%d,%d)", got, width, height)
+			}
+		})
+	}
 }
 
 func TestVisualizeBelief(t *testing.T) {
