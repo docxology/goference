@@ -11,6 +11,7 @@ All notable changes to `goference` are documented here. The format follows
 - Render a belief evolution PNG for a one-sample history without panicking.
 
 - Reject stale manuscript renders when the configuration or bibliography changes.
+- Report malformed render manifests and missing source or output digest maps.
 
 - Average conditional observation entropies under the current belief when
   scoring actions. This can change the selected action.
